@@ -20,9 +20,10 @@ import (
 )
 
 type config struct {
-	httpClient *http.Client
-	authClient *account.AuthClient
-	tokenGrant account.TokenGrant
+	httpClient  *http.Client
+	tokenSource *TokenSource
+	authClient  *account.AuthClient
+	tokenGrant  account.TokenGrant
 }
 
 type Client struct {

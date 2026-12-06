@@ -14,6 +14,12 @@ func WithHttpClient(httpClient *http.Client) Option {
 	}
 }
 
+func WithTokenSource(tokenSource *TokenSource) Option {
+	return func(cfg *config) {
+		cfg.tokenSource = tokenSource
+	}
+}
+
 func WithAuthClient(authClient *account.AuthClient) Option {
 	return func(cfg *config) {
 		cfg.authClient = authClient
