@@ -82,7 +82,7 @@ func (c *Client) ListUserCloudstorage(accountID string) ([]CloudstorageFilePoint
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FortniteMCPService,
-		fmt.Sprintf("fortnite/api/cloudstorage/user/%s", accountID),
+		fmt.Sprintf("fortnite/api/cloudstorage/user/%s", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return nil, err
@@ -110,7 +110,7 @@ func (c *Client) UpdateUserFilePointer(accountID string, filename string, should
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FortniteMCPService,
-		fmt.Sprintf("fortnite/api/cloudstorage/user/%s/%s/updatePointer", accountID, filename),
+		fmt.Sprintf("fortnite/api/cloudstorage/user/%s/%s/updatePointer", url.PathEscape(accountID), url.PathEscape(filename)),
 		rest.WithQueryParameters(query),
 		rest.WithJSONBody(&payload),
 	)

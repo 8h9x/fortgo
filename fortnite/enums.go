@@ -18,14 +18,14 @@ const (
 type SquadAttribute string
 
 const (
-	SquadAttributeMedicineEMTSquad            SquadAttribute = "SquadAttribute_Medicine_EMTSquad"
-	SquadAttributeArmsFireTeamAlpha           SquadAttribute = "SquadAttribute_Arms_FireTeamAlpha"
-	SquadAttributeScavengingGadgeteers        SquadAttribute = "SquadAttribute_Scavenging_Gadgeteers"
-	SquadAttributeSynthesisCorpsOfEngineering SquadAttribute = "SquadAttribute_Synthesis_CorpsofEngineering"
-	SquadAttributeMedicineTrainingTeam        SquadAttribute = "SquadAttribute_Medicine_TrainingTeam"
-	SquadAttributeArmsCloseAssaultSquad       SquadAttribute = "SquadAttribute_Arms_CloseAssaultSquad"
-	SquadAttributeScavengingScoutingParty     SquadAttribute = "SquadAttribute_Scavenging_ScoutingParty"
-	SquadAttributeSynthesisTheThinkTank       SquadAttribute = "SquadAttribute_Synthesis_TheThinkTank"
+	SquadAttributeMedicineEMTSquad            SquadAttribute = "Squad_Attribute_Medicine_EMTSquad"
+	SquadAttributeArmsFireTeamAlpha           SquadAttribute = "Squad_Attribute_Arms_FireTeamAlpha"
+	SquadAttributeScavengingGadgeteers        SquadAttribute = "Squad_Attribute_Scavenging_Gadgeteers"
+	SquadAttributeSynthesisCorpsOfEngineering SquadAttribute = "Squad_Attribute_Synthesis_CorpsofEngineering"
+	SquadAttributeMedicineTrainingTeam        SquadAttribute = "Squad_Attribute_Medicine_TrainingTeam"
+	SquadAttributeArmsCloseAssaultSquad       SquadAttribute = "Squad_Attribute_Arms_CloseAssaultSquad"
+	SquadAttributeScavengingScoutingParty     SquadAttribute = "Squad_Attribute_Scavenging_ScoutingParty"
+	SquadAttributeSynthesisTheThinkTank       SquadAttribute = "Squad_Attribute_Synthesis_TheThinkTank"
 )
 
 type ESocialImportPanelPlatform string
@@ -52,6 +52,7 @@ type RealMoneyPurchaseVerifierModeOverride string
 
 const (
 	RealMoneyPurchaseVerifierModeOverrideDefaultToConfig              RealMoneyPurchaseVerifierModeOverride = "DefaultToConfig"
+	RealMoneyPurchaseVerifierModeOverrideDefaultToIapVersion          RealMoneyPurchaseVerifierModeOverride = "DefaultToIapVersion"
 	RealMoneyPurchaseVerifierModeOverrideOccurrenceOnly               RealMoneyPurchaseVerifierModeOverride = "OccurrenceOnly"
 	RealMoneyPurchaseVerifierModeOverrideOccurrenceOnlyRemoveReceipts RealMoneyPurchaseVerifierModeOverride = "OccurrenceOnlyRemoveReceipts"
 	RealMoneyPurchaseVerifierModeOverrideOccurrencePrimary            RealMoneyPurchaseVerifierModeOverride = "OccurrencePrimary"

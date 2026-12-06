@@ -18,9 +18,16 @@ type Profile struct {
 }
 
 type ProfileChange struct {
-	ChangeType           string                    `json:"changeType"`
-	EnableConstructDelta bool                      `json:"enableConstructDelta"`
-	Profile              ProfileChangeProfileEntry `json:"profile"`
+	ChangeType           string                     `json:"changeType"`
+	EnableConstructDelta bool                       `json:"enableConstructDelta,omitempty"`
+	Profile              *ProfileChangeProfileEntry `json:"profile,omitempty"`
+	ItemID               string                     `json:"itemId,omitempty"`
+	Item                 *ProfileItem               `json:"item,omitempty"`
+	AttributeName        string                     `json:"attributeName,omitempty"`
+	AttributeValue       json.RawMessage            `json:"attributeValue,omitempty"`
+	Quantity             int                        `json:"quantity,omitempty"`
+	Name                 string                     `json:"name,omitempty"`
+	Value                json.RawMessage            `json:"value,omitempty"`
 }
 
 type ProfileChangeProfileEntry struct {
@@ -70,8 +77,10 @@ func (i *ProfileItem) GetAttribute(key string, v any) error {
 
 func (i *ProfileItem) SetAttribute(key string, value any) error {
 	var m map[string]json.RawMessage
-	if err := i.ReadAttributes(&m); err != nil {
-		return err
+	if len(i.Attributes) > 0 {
+		if err := i.ReadAttributes(&m); err != nil {
+			return err
+		}
 	}
 	if m == nil {
 		m = make(map[string]json.RawMessage)
@@ -107,5 +116,4 @@ func (i *ProfileItem) WriteAttributes(v any) error {
 	return nil
 }
 
-type ProfileNotification struct {
-}
+type ProfileNotification map[string]any

@@ -27,9 +27,9 @@ type BlockedPlayer struct {
 type PrivacySettingAcceptInvites string
 
 const (
-	PrivacySettingAcceptInvitesPublic  PrivacySettingAcceptInvites = "PUBLIC"
-	PrivacySettingAcceptInvitesMutual  PrivacySettingAcceptInvites = "FRIENDS_OF_FRIENDS"
-	PrivacySettingAcceptInvitesPrivate PrivacySettingAcceptInvites = "PRIVATE"
+	PrivacySettingAcceptInvitesPublic  PrivacySettingAcceptInvites = "public"
+	PrivacySettingAcceptInvitesMutual  PrivacySettingAcceptInvites = "friends_of_friends"
+	PrivacySettingAcceptInvitesPrivate PrivacySettingAcceptInvites = "private"
 )
 
 type PrivacySettingMutualPrivacy string

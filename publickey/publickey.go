@@ -32,7 +32,7 @@ func (c *Client) registerKey(algorithm, publicKey string) (RegisterPublicKeyResp
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.PublicKeyService,
-		"publickey/v2/publickey",
+		"publickey/v2/publickey/",
 		rest.WithJSONBody(payload),
 	)
 	if err != nil {

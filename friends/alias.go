@@ -3,6 +3,7 @@ package friends
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/rest"
@@ -12,7 +13,7 @@ func (c *Client) EditAlias(accountID string, friendID string, alias string) erro
 	req, err := rest.NewRequest(
 		http.MethodPut,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", accountID, friendID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", url.PathEscape(accountID), url.PathEscape(friendID)),
 		rest.WithTextBody(alias),
 	)
 	if err != nil {
@@ -24,18 +25,15 @@ func (c *Client) EditAlias(accountID string, friendID string, alias string) erro
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) RemoveAlias(accountID string, friendID string) error {
 	req, err := rest.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", accountID, friendID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", url.PathEscape(accountID), url.PathEscape(friendID)),
+		rest.WithHeader("Content-Type", "text/plain"),
 	)
 	if err != nil {
 		return err
@@ -46,9 +44,5 @@ func (c *Client) RemoveAlias(accountID string, friendID string) error {
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }

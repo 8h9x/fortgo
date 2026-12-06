@@ -31,7 +31,7 @@ type AssignGadgetToLoadoutPayload struct {
 type AssignHeroToLoadoutPayload struct {
 	HeroID    string `json:"heroId"`
 	LoadoutID string `json:"loadoutId"`
-	SlotIndex uint8  `json:"slotIndex"` // either 0 or 1
+	SlotName  string `json:"slotName"`
 }
 
 type AssignTeamPerkToLoadoutPayload struct {
@@ -48,7 +48,7 @@ type AssignWorkerToSquadPayload struct {
 type AssignWorkerToSquadBatchPayload struct {
 	CharacterIDs []string         `json:"characterIds"`
 	SquadIDs     []SquadAttribute `json:"squadIds"`
-	SlotIndices  []uint8          `json:"slotIndices"`
+	SlotIndices  []int            `json:"slotIndices"`
 }
 
 type AthenaPinQuestPayload struct {
@@ -84,7 +84,7 @@ type ClaimCollectionBookPageRewardsPayload struct {
 }
 
 type ClaimCollectionBookRewardsPayload struct {
-	RequiredXP          int `json:"requiredXp"`
+	RequiredXP          int `json:"requiredXP"`
 	SelectedRewardIndex int `json:"selectedRewardIndex"`
 }
 
@@ -132,7 +132,7 @@ type ConvertItemPayload struct {
 
 type ConvertSlottedItemPayload struct {
 	TargetItemID    string `json:"targetItemId"`
-	ConversionIndex uint8  `json:"conversionIndex"`
+	ConversionIndex uint8  `json:"ConversionIndex"`
 }
 
 type CopyCosmeticLoadoutPayload struct {
@@ -164,8 +164,21 @@ type DisassembleWorldItemsPayload struct {
 	} `json:"targetItemIdAndQuantityPairs"`
 }
 
+type ExchangeBattlePassAdditionalData struct {
+	IslandID           string         `json:"islandId,omitempty"`
+	IslandTitle        string         `json:"islandTitle,omitempty"`
+	ProductTag         string         `json:"productTag,omitempty"`
+	StoreContext       string         `json:"storeContext,omitempty"`
+	SourceContext      string         `json:"sourceContext,omitempty"`
+	CheckoutProperties map[string]any `json:"checkoutProperties,omitempty"`
+	Storefront         string         `json:"storefront,omitempty"`
+	StoreID            string         `json:"storeId,omitempty"`
+	GroupID            string         `json:"groupId,omitempty"`
+}
+
 type ExchangeGameCurrencyForBattlePassOfferPayload struct {
-	OfferItemIDList []string `json:"offerItemIdList"`
+	OfferItemIDList []string                          `json:"offerItemIdList"`
+	AdditionalData  *ExchangeBattlePassAdditionalData `json:"additionalData,omitempty"`
 }
 
 type FortRerollDailyQuestPayload struct {
@@ -226,13 +239,33 @@ type PromoteItemPayload struct {
 	TargetItemID string `json:"targetItemId"`
 }
 
+type ItemShopFilterContext struct {
+	ActiveFilters   []string `json:"activeFilters"`
+	InactiveFilters []string `json:"inactiveFilters"`
+}
+
+type PurchaseAdditionalData struct {
+	IslandID              string                 `json:"islandId,omitempty"`
+	IslandTitle           string                 `json:"islandTitle,omitempty"`
+	ProductTag            string                 `json:"productTag,omitempty"`
+	StoreContext          string                 `json:"storeContext,omitempty"`
+	SourceContext         string                 `json:"sourceContext,omitempty"`
+	CheckoutProperties    map[string]any         `json:"checkoutProperties,omitempty"`
+	ItemShopFilterContext *ItemShopFilterContext `json:"itemShopFilterContext,omitempty"`
+	StoreFront            string                 `json:"storeFront,omitempty"`
+	StoreID               string                 `json:"storeId,omitempty"`
+	GroupID               string                 `json:"groupId,omitempty"`
+}
+
 type PurchaseCatalogEntryPayload struct {
-	OfferID            string `json:"offerId"`
-	PurchaseQuantity   int    `json:"purchaseQuantity"`
-	Currency           string `json:"currency"`
-	CurrencySubType    string `json:"currencySubType"`
-	ExpectedTotalPrice int    `json:"expectedTotalPrice"`
-	GameContext        string `json:"gameContext"`
+	OfferID            string                  `json:"offerId"`
+	PurchaseQuantity   int                     `json:"purchaseQuantity"`
+	Currency           string                  `json:"currency"`
+	CurrencySubType    string                  `json:"currencySubType"`
+	ExpectedTotalPrice int                     `json:"expectedTotalPrice"`
+	GameContext        string                  `json:"gameContext"`
+	ClientRequestID    string                  `json:"client_request_id,omitempty"`
+	AdditionalData     *PurchaseAdditionalData `json:"additionalData,omitempty"`
 }
 
 type PurchaseMultipleCatalogEntriesPayload struct {
@@ -316,7 +349,7 @@ type SetCosmeticLockerSlotPayload struct {
 	LockerItem                string                                      `json:"lockerItem"`
 	Category                  string                                      `json:"category"`
 	ItemToSlot                string                                      `json:"itemToSlot"`
-	SlotIndex                 uint8                                       `json:"slotIndex"`
+	SlotIndex                 int                                         `json:"slotIndex"`
 	VariantUpdates            []SetCosmeticLockerSlotPayloadVariantUpdate `json:"variantUpdates"`
 	OptLockerUseCountOverride int                                         `json:"optLockerUseCountOverride"`
 }
@@ -333,9 +366,10 @@ type SetCosmeticLockerSlotsPayload struct {
 }
 
 type SetCosmeticLockerSlotsPayloadLoadoutData struct {
-	Category        string `json:"category"`
-	ItemToSlot      string `json:"itemToSlot"`
-	IndexWithinSlot uint8  `json:"indexWithinSlot"`
+	Category       string                                      `json:"category"`
+	ItemToSlot     string                                      `json:"itemToSlot"`
+	SlotIndex      int                                         `json:"slotIndex"`
+	VariantUpdates []SetCosmeticLockerSlotPayloadVariantUpdate `json:"variantUpdates,omitempty"`
 }
 
 type SetForcedIntroPlayedPayload struct {

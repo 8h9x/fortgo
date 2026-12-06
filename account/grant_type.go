@@ -63,17 +63,19 @@ func TokenGrantExchangeCode(code string) TokenGrant {
 	}
 }
 
-func TokenGrantExternalAuth(externalAuthToken string) TokenGrant {
+func TokenGrantExternalAuth(externalAuthType string, externalAuthToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":          {"external_auth"},
+		"external_auth_type":  {externalAuthType},
 		"external_auth_token": {externalAuthToken},
 	}
 }
 
-func TokenGrantOTP(otp string) TokenGrant {
+func TokenGrantOTP(otp, challenge string) TokenGrant {
 	return TokenGrant{
 		"grant_type": {"otp"},
 		"otp":        {otp},
+		"challenge":  {challenge},
 	}
 }
 

@@ -26,7 +26,7 @@ func (c *Client) Invite(buildID, partyID, friendID string, platform consts.Platf
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.PartyService,
-		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/invites/%s", partyID, friendID),
+		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/invites/%s", url.PathEscape(partyID), url.PathEscape(friendID)),
 		rest.WithQueryParameters(query),
 		rest.WithJSONBody(payload),
 	)
@@ -39,18 +39,14 @@ func (c *Client) Invite(buildID, partyID, friendID string, platform consts.Platf
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) Remove(partyID string, memberID string) error {
 	req, err := rest.NewRequest(
 		http.MethodDelete,
 		consts.PartyService,
-		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/members/%s", partyID, memberID),
+		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/members/%s", url.PathEscape(partyID), url.PathEscape(memberID)),
 	)
 	if err != nil {
 		return err
@@ -61,18 +57,14 @@ func (c *Client) Remove(partyID string, memberID string) error {
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) Promote(partyID string, memberID string) error {
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.PartyService,
-		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/members/%s/promote", partyID, memberID),
+		fmt.Sprintf("party/api/v1/Fortnite/parties/%s/members/%s/promote", url.PathEscape(partyID), url.PathEscape(memberID)),
 	)
 	if err != nil {
 		return err
@@ -83,9 +75,5 @@ func (c *Client) Promote(partyID string, memberID string) error {
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }

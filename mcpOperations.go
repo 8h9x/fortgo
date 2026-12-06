@@ -17,8 +17,9 @@ func (c *Client) ActivateConsumable(targetItemId, targetAccountId string) (*http
 	})
 }
 
+// AddToCollection collections — DedicatedServer ONLY
 func (c *Client) AddToCollection(payload fortnite.AddToCollectionPayload) (*http.Response, error) {
-	return c.ProfileOperation("AddToCollection", "collections", payload)
+	return c.ProfileOperationWithRoute(fortnite.ProfileRouteDedicatedServer, "AddToCollection", "collections", payload)
 }
 
 func (c *Client) ApplyVote(offerID string) (*http.Response, error) {
@@ -57,8 +58,9 @@ func (c *Client) AthenaRemoveQuests(removedQuests []string) (*http.Response, err
 	return c.ProfileOperation("AthenaRemoveQuests", "athena", fortnite.AthenaRemoveQuestsPayload{RemovedQuests: removedQuests})
 }
 
+// BulkUpdateCollections collections — DedicatedServer ONLY
 func (c *Client) BulkUpdateCollections(payload fortnite.BulkUpdateCollectionsPayload) (*http.Response, error) {
-	return c.ProfileOperation("BulkUpdateCollections", "collections", payload)
+	return c.ProfileOperationWithRoute(fortnite.ProfileRouteDedicatedServer, "BulkUpdateCollections", "collections", payload)
 }
 
 func (c *Client) CancelOrResumeSubscription(payload fortnite.CancelOrResumeSubscriptionPayload) (*http.Response, error) {
@@ -176,6 +178,11 @@ func (c *Client) FortRerollDailyQuest(profileID string, questID string) (*http.R
 
 func (c *Client) GiftCatalogEntry(payload fortnite.GiftCatalogEntryPayload) (*http.Response, error) {
 	return c.ProfileOperation("GiftCatalogEntry", "common_core", payload)
+}
+
+// InitializeTheater theater0, theater1, theater2 — DedicatedServer ONLY
+func (c *Client) InitializeTheater(profileID string, theaterGUID string) (*http.Response, error) {
+	return c.ProfileOperationWithRoute(fortnite.ProfileRouteDedicatedServer, "InitializeTheater", profileID, fortnite.InitializeTheaterPayload{TheaterGUID: theaterGUID})
 }
 
 func (c *Client) IssueFriendCode(codeTokenType string) (*http.Response, error) {
@@ -301,22 +308,22 @@ func (c *Client) SetAffiliateName(affiliateName string) (*http.Response, error) 
 	return c.ProfileOperation("SetAffiliateName", "common_core", fortnite.SetAffiliateNamePayload{AffiliateName: affiliateName})
 }
 
-// Deprecated: SetCosmeticLockerBanner Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLockerLoadout()
+// Deprecated: SetCosmeticLockerBanner Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLoadoutGroup()
 func (c *Client) SetCosmeticLockerBanner(profileID string, payload fortnite.SetCosmeticLockerBannerPayload) (*http.Response, error) {
 	return c.ProfileOperation("SetCosmeticLockerBanner", profileID, payload)
 }
 
-// Deprecated: SetCosmeticLockerName Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLockerLoadout()
+// Deprecated: SetCosmeticLockerName Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLoadoutGroup()
 func (c *Client) SetCosmeticLockerName(profileID string, payload fortnite.SetCosmeticLockerNamePayload) (*http.Response, error) {
 	return c.ProfileOperation("SetCosmeticLockerName", profileID, payload)
 }
 
-// Deprecated: SetCosmeticLockerSlot Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLockerLoadout()
+// Deprecated: SetCosmeticLockerSlot Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLoadoutGroup()
 func (c *Client) SetCosmeticLockerSlot(profileID string, payload fortnite.SetCosmeticLockerSlotPayload) (*http.Response, error) {
 	return c.ProfileOperation("SetCosmeticLockerSlot", profileID, payload)
 }
 
-// Deprecated: SetCosmeticLockerSlots Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLockerLoadout()
+// Deprecated: SetCosmeticLockerSlots Modern versions of the fortnite mcp system use a separate locker api--use locker.UpdateActiveLoadoutGroup()
 func (c *Client) SetCosmeticLockerSlots(profileID string, payload fortnite.SetCosmeticLockerSlotsPayload) (*http.Response, error) {
 	return c.ProfileOperation("SetCosmeticLockerSlots", profileID, payload)
 }
@@ -339,7 +346,7 @@ func (c *Client) SetHomebaseBanner(payload fortnite.SetHomebaseBannerPayload) (*
 
 // Deprecated: SetHomebaseName The home base naming system has been removed from the game.
 func (c *Client) SetHomebaseName(homebaseName string) (*http.Response, error) {
-	return c.ProfileOperation("SetHomebaseName", "common_core", fortnite.SetHomebaseNamePayload{HomebaseName: homebaseName})
+	return c.ProfileOperation("SetHomebaseName", "common_public", fortnite.SetHomebaseNamePayload{HomebaseName: homebaseName})
 }
 
 func (c *Client) SetIntroGamePlayed() (*http.Response, error) {
@@ -369,7 +376,7 @@ func (c *Client) SetMtxPlatform(newPlatform string) (*http.Response, error) {
 }
 
 func (c *Client) SetPinnedQuests(pinnedQuestIDs []string) (*http.Response, error) {
-	return c.ProfileOperation("SetPinnedQuests", "common_core", fortnite.SetPinnedQuestsPayload{PinnedQuestIDs: pinnedQuestIDs})
+	return c.ProfileOperation("SetPinnedQuests", "campaign", fortnite.SetPinnedQuestsPayload{PinnedQuestIDs: pinnedQuestIDs})
 }
 
 // SetRandomCosmeticLoadoutFlag athena, campaign
@@ -405,7 +412,7 @@ func (c *Client) UnlockRewardNode(payload fortnite.UnlockRewardNodePayload) (*ht
 	return c.ProfileOperation("UnlockRewardNode", "athena", payload)
 }
 
-// UnslotItemFromCollectionBook campaign, theater0, theater1, theater2
+// UnslotItemFromCollectionBook campaign
 func (c *Client) UnslotItemFromCollectionBook(profileID string, payload fortnite.UnslotItemFromCollectionBookPayload) (*http.Response, error) {
 	return c.ProfileOperation("UnslotItemFromCollectionBook", profileID, payload)
 }

@@ -3,6 +3,7 @@ package friends
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/rest"
@@ -12,7 +13,7 @@ func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (E
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", accountID, source),
+		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
 	)
 	if err != nil {
 		return ExternalSourcesSettings{}, err
@@ -35,7 +36,7 @@ func (c *Client) SetExternalSettings(accountID string, source ExternalSource, do
 	req, err := rest.NewRequest(
 		http.MethodPut,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", accountID, source),
+		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
 		rest.WithJSONBody(&ExternalSourcesSettings{doNotShowLinkingProposal}),
 	)
 	if err != nil {
@@ -59,7 +60,7 @@ func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, e
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/settings", accountID),
+		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return FriendsPrivacySettings{}, err
@@ -82,7 +83,7 @@ func (c *Client) SetPrivacySettings(accountID string, acceptInvites PrivacySetti
 	req, err := rest.NewRequest(
 		http.MethodPatch,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/settings", accountID),
+		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),
 		rest.WithJSONBody(&FriendsPrivacySettings{acceptInvites, mutualPrivacy}),
 	)
 	if err != nil {

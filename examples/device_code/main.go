@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"time"
 
 	"github.com/8h9x/fortgo"
 	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/consts"
+	"github.com/8h9x/fortgo/rest"
 )
 
 const checkInterval = time.Second * 10
@@ -64,8 +67,12 @@ func waitForConfirmAndGetToken(client *fortgo.Client, deviceCode string, interva
 				account.TokenTypeEG1,
 			)
 			if err != nil {
-				log.Println(err)
-				continue
+				var apiErr *rest.EpicGamesRestError
+				if errors.As(err, &apiErr) && apiErr.ErrorCode == consts.ErrorAuthorizationPending {
+					log.Println(err)
+					continue
+				}
+				return account.Token{}, err
 			}
 
 			return token, nil

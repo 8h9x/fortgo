@@ -3,6 +3,7 @@ package fulfillment
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/rest"
@@ -12,7 +13,7 @@ func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCode
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FulfillmentService,
-		fmt.Sprintf("fulfillment/api/public/accounts/%s/codes/%s", accountID, code),
+		fmt.Sprintf("fulfillment/api/public/accounts/%s/codes/%s", url.PathEscape(accountID), url.PathEscape(code)),
 	)
 	if err != nil {
 		return RedeemCodeResponse{}, err
@@ -35,7 +36,7 @@ func (c *Client) RedeemCodeForIdentity(identityID string, code string) (RedeemCo
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FulfillmentService,
-		fmt.Sprintf("fulfillment/api/public/identities/%s/codes/%s", identityID, code),
+		fmt.Sprintf("fulfillment/api/public/identities/%s/codes/%s", url.PathEscape(identityID), url.PathEscape(code)),
 	)
 	if err != nil {
 		return RedeemCodeResponse{}, err

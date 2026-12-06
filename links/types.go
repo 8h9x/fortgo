@@ -31,7 +31,7 @@ type GetMnemonicInfoBulkPayload struct {
 	Mnemonic string       `json:"mnemonic"`
 	Type     MnemonicType `json:"type"`
 	Filter   bool         `json:"filter"`
-	Version  int          `json:"v"`
+	Version  string       `json:"v"`
 }
 
 type ActivationHistoryEntry struct {
@@ -46,8 +46,7 @@ type MnemonicMetadataDynamicXPData struct {
 }
 
 type MnemonicMetadataMatchmakingData struct {
-	UniqueGameVersion int    `json:"uniqueGameVersion"`
-	CalibrationPhase  string `json:"calibrationPhase"`
+	OverridePlaylist string `json:"override_playlist,omitempty"`
 }
 
 type MnemonicMetadata struct {
@@ -62,6 +61,14 @@ type MnemonicMetadata struct {
 	Matchmaking         MnemonicMetadataMatchmakingData `json:"matchmaking"`
 	VideoVUID           string                          `json:"video_vuid"`
 	Title               string                          `json:"title"`
+}
+
+type RatingBoard struct {
+	Descriptors         []any    `json:"descriptors"`
+	RatingOverridden    bool     `json:"rating_overridden"`
+	Rating              string   `json:"rating"`
+	InitialRating       string   `json:"initial_rating"`
+	InteractiveElements []string `json:"interactive_elements"`
 }
 
 type MnemonicMetadataExtended struct {
@@ -87,28 +94,18 @@ type MnemonicMetadataExtended struct {
 	AltTagline         LocalizationMap `json:"alt_tagline"`
 	MatchmakingPlugins []string        `json:"matchmaking_plugins"`
 	Ratings            struct {
-		RatingReceivedTime time.Time `json:"rating_received_time"`
-		Boards             struct {
-			USK struct {
-				Descriptors         []any    `json:"descriptors"`
-				RatingOverridden    bool     `json:"rating_overridden"`
-				Rating              string   `json:"rating"`
-				InitialRating       string   `json:"initial_rating"`
-				InteractiveElements []string `json:"interactive_elements"`
-			} `json:"USK"`
-		} `json:"boards"`
+		RatingReceivedTime time.Time              `json:"rating_received_time"`
+		Boards             map[string]RatingBoard `json:"boards"`
 	} `json:"ratings"`
 	CcuSourceLinks []string `json:"ccu_source_links"`
 	FallbackLinks  struct {
 		Graceful string `json:"graceful"`
 	} `json:"fallback_links"`
-	Tagline           string     `json:"tagline"`
-	ExtraImageUrls    []ImageMap `json:"extra_image_urls"`
-	SquareImageUrls   ImageMap   `json:"square_image_urls"`
-	CorrespondingSets struct {
-		Unranked string `json:"unranked"`
-	} `json:"corresponding_sets"`
-	DefaultSubLinkCode string `json:"default_sub_link_code"`
+	Tagline            string            `json:"tagline"`
+	ExtraImageUrls     []ImageMap        `json:"extra_image_urls"`
+	SquareImageUrls    ImageMap          `json:"square_image_urls"`
+	CorrespondingSets  map[string]string `json:"corresponding_sets"`
+	DefaultSubLinkCode string            `json:"default_sub_link_code"`
 }
 
 type MnemonicData struct {
@@ -123,6 +120,7 @@ type MnemonicData struct {
 	Disabled         bool             `json:"disabled"`
 	Created          time.Time        `json:"created"`
 	Published        time.Time        `json:"published"`
+	Updated          time.Time        `json:"updated"`
 	DescriptionTags  []any            `json:"descriptionTags"`
 	ModerationStatus string           `json:"moderationStatus"`
 }

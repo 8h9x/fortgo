@@ -16,7 +16,7 @@ func (c *Client) ChangeCompanionName(accountID string, cosmeticItemID string, co
 	req, err := rest.NewRequest(
 		http.MethodPatch,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/companion-name", consts.DeploymentIDLiveFN, accountID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/companion-name", consts.DeploymentIDLiveFN, url.PathEscape(accountID)),
 		rest.WithJSONBody(payload),
 	)
 	if err != nil {
@@ -28,11 +28,7 @@ func (c *Client) ChangeCompanionName(accountID string, cosmeticItemID string, co
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) FetchCosmeticData(accountID string, limit uint8, nextToken string) (CosmeticData, error) {
@@ -47,7 +43,7 @@ func (c *Client) FetchCosmeticData(accountID string, limit uint8, nextToken stri
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/cosmetic-data", consts.DeploymentIDLiveFN, accountID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/cosmetic-data", consts.DeploymentIDLiveFN, url.PathEscape(accountID)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {
@@ -71,7 +67,7 @@ func (c *Client) FetchCosmeticUsage(accountID string) (CosmeticUsageResponse, er
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/cosmetic-usage", consts.DeploymentIDLiveFN, accountID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/cosmetic-usage", consts.DeploymentIDLiveFN, url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return CosmeticUsageResponse{}, err
@@ -90,13 +86,13 @@ func (c *Client) FetchCosmeticUsage(accountID string) (CosmeticUsageResponse, er
 	return data, err
 }
 
-func (c *Client) LockInImmutableItem(accountID string, templateID string, itemGUID string, variants map[string]ItemCustomization) error {
+func (c *Client) LockInImmutableItem(accountID string, templateID string, itemGUID string, variants map[string]CosmeticItemVariant) error {
 	payload := &LockInImmutableItemPayload{variants}
 
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/lock-in-immutable-item/%s:%s", consts.DeploymentIDLiveFN, accountID, templateID, itemGUID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/lock-in-immutable-item/%s", consts.DeploymentIDLiveFN, url.PathEscape(accountID), url.PathEscape(templateID+":"+itemGUID)),
 		rest.WithJSONBody(payload),
 	)
 	if err != nil {
@@ -108,18 +104,14 @@ func (c *Client) LockInImmutableItem(accountID string, templateID string, itemGU
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) QueryItems(accountID string) (LockerItems, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/items", consts.DeploymentIDLiveFN, accountID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/items", consts.DeploymentIDLiveFN, url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return LockerItems{}, err
@@ -142,7 +134,7 @@ func (c *Client) UpdateActiveLoadoutGroup(accountID string, payload UpdateActive
 	req, err := rest.NewRequest(
 		http.MethodPut,
 		consts.FortniteLockerService,
-		fmt.Sprintf("api/locker/v4/%s/account/%s/active-loadout-group", consts.DeploymentIDLiveFN, accountID),
+		fmt.Sprintf("api/locker/v4/%s/account/%s/active-loadout-group", consts.DeploymentIDLiveFN, url.PathEscape(accountID)),
 		rest.WithJSONBody(payload),
 	)
 	if err != nil {

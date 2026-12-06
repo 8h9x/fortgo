@@ -13,7 +13,7 @@ func (c *Client) GetUserByID(accountID string) (GetUserResponseExtended, error) 
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.AccountService,
-		fmt.Sprintf("account/api/public/account/%s", accountID),
+		fmt.Sprintf("account/api/public/account/%s", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return GetUserResponseExtended{}, err
@@ -61,24 +61,24 @@ func (c *Client) GetUsersByIDBulk(accountIDs []string) ([]GetUserResponse, error
 	return data, err
 }
 
-func (c *Client) GetUserByDisplayName(displayName string) (GetUserResponseExtended, error) {
+func (c *Client) GetUserByDisplayName(displayName string) (GetUserResponse, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.AccountService,
-		fmt.Sprintf("account/api/public/account/displayName/%s", displayName),
+		fmt.Sprintf("account/api/public/account/displayName/%s", url.PathEscape(displayName)),
 	)
 	if err != nil {
-		return GetUserResponseExtended{}, err
+		return GetUserResponse{}, err
 	}
 
 	res, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return GetUserResponseExtended{}, err
+		return GetUserResponse{}, err
 	}
 
-	var data GetUserResponseExtended
+	var data GetUserResponse
 	if err = rest.DecodeResponse(res, &data); err != nil {
-		return GetUserResponseExtended{}, err
+		return GetUserResponse{}, err
 	}
 
 	return data, err
@@ -94,7 +94,7 @@ func (c *Client) GetUserByExternalDisplayName(externalAuthType ExternalAuthType,
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.AccountService,
-		fmt.Sprintf("account/api/public/account/lookup/externalAuth/%s/displayName/%s", externalAuthType, displayName),
+		fmt.Sprintf("account/api/public/account/lookup/externalAuth/%s/displayName/%s", url.PathEscape(string(externalAuthType)), url.PathEscape(displayName)),
 		rest.WithQueryParameters(v),
 	)
 	if err != nil {
@@ -138,7 +138,7 @@ func (c *Client) GetUsersByExternalDisplayNameBulk(externalAuthType ExternalAuth
 	return data, err
 }
 
-func (c *Client) GetUsersByExternalIDBulk(externalAuthType ExternalAuthType, ids []string) (ExternalAuthGroup, error) {
+func (c *Client) GetUsersByExternalIDBulk(externalAuthType ExternalAuthType, ids []string) (map[string]ExternalAuth, error) {
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.AccountService,
@@ -146,17 +146,17 @@ func (c *Client) GetUsersByExternalIDBulk(externalAuthType ExternalAuthType, ids
 		rest.WithJSONBody(&getUsersByExternalIDBulkPayload{externalAuthType, ids}),
 	)
 	if err != nil {
-		return ExternalAuthGroup{}, err
+		return nil, err
 	}
 
 	res, err := c.HTTPClient.Do(req)
 	if err != nil {
-		return ExternalAuthGroup{}, err
+		return nil, err
 	}
 
-	var data ExternalAuthGroup
+	var data map[string]ExternalAuth
 	if err = rest.DecodeResponse(res, &data); err != nil {
-		return ExternalAuthGroup{}, err
+		return nil, err
 	}
 
 	return data, err

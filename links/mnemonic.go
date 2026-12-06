@@ -20,7 +20,9 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 	}
 
 	query := url.Values{}
-	query.Set("type", string(mnemonicType))
+	if mnemonicType != "" {
+		query.Set("type", string(mnemonicType))
+	}
 	if version != -1 {
 		query.Set("v", strconv.Itoa(version))
 	}
@@ -31,7 +33,7 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic/%s", namespace, mnemonic),
+		fmt.Sprintf("links/api/%s/mnemonic/%s", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {
@@ -65,13 +67,13 @@ func (c *Client) GetMnemonicInfoWithActivationHistory(namespace Namespace, mnemo
 func (c *Client) GetRelatedMnemonics(namespace Namespace, mnemonic string, version int) (GetRelatedMnemonicsResponse, error) {
 	query := url.Values{}
 	if version != -1 {
-		query.Set("v", string(rune(version)))
+		query.Set("v", strconv.Itoa(version))
 	}
 
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic/%s/related", namespace, mnemonic),
+		fmt.Sprintf("links/api/%s/mnemonic/%s/related", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {
@@ -100,7 +102,7 @@ func (c *Client) GetMnemonicInfoBulk(namespace Namespace, mnemonics []GetMnemoni
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic", namespace),
+		fmt.Sprintf("links/api/%s/mnemonic", url.PathEscape(string(namespace))),
 		rest.WithQueryParameters(query),
 		rest.WithJSONBody(&mnemonics),
 	)

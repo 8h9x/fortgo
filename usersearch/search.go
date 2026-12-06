@@ -17,7 +17,7 @@ func (c *Client) Search(accountID string, platform Platform, term string) (Searc
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.UserSearchService,
-		fmt.Sprintf("api/v1/search/%s", accountID),
+		fmt.Sprintf("api/v1/search/%s", url.PathEscape(accountID)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {

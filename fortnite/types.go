@@ -24,9 +24,8 @@ type CloudstorageFilePointerSystem struct {
 
 type CloudstorageFilePointerUser struct {
 	CloudstorageFilePointer
-	Metadata struct {
-	} `json:"metadata"`
-	AccountID string `json:"accountId"`
+	Metadata  map[string]any `json:"metadata"`
+	AccountID string         `json:"accountId"`
 }
 
 type CloudstorageConfigTransport struct {

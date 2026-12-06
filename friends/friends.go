@@ -17,7 +17,7 @@ func (c *Client) AcceptBulk(accountID string, targetIDs []string) ([]string, err
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/incoming/accept", accountID),
+		fmt.Sprintf("friends/api/v1/%s/incoming/accept", url.PathEscape(accountID)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {
@@ -41,7 +41,7 @@ func (c *Client) AddFriend(accountID string, targetID string, parentalControlsPi
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s", accountID, targetID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
 		rest.WithJSONBody(&ParentalControlsPinPayload{
 			Pin: parentalControlsPin,
 		}),
@@ -55,18 +55,14 @@ func (c *Client) AddFriend(accountID string, targetID string, parentalControlsPi
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) GetFriend(accountID string, friendID string) (Friend, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s", accountID, friendID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(friendID)),
 	)
 	if err != nil {
 		return Friend{}, err
@@ -89,7 +85,7 @@ func (c *Client) GetFriendsList(accountID string) ([]Friend, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends", accountID),
+		fmt.Sprintf("friends/api/v1/%s/friends", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return []Friend{}, err
@@ -112,7 +108,7 @@ func (c *Client) GetMutual(accountID string, friendID string) ([]string, error) 
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s/mutual", accountID, friendID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s/mutual", url.PathEscape(accountID), url.PathEscape(friendID)),
 	)
 	if err != nil {
 		return nil, err
@@ -135,7 +131,7 @@ func (c *Client) GetSummary(accountID string) (FriendSummaryResponse, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/summary", accountID),
+		fmt.Sprintf("friends/api/v1/%s/summary", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return FriendSummaryResponse{}, err
@@ -158,7 +154,7 @@ func (c *Client) GetSuggested(accountID string) ([]SuggestedFriend, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/suggested", accountID),
+		fmt.Sprintf("friends/api/v1/%s/suggested", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return []SuggestedFriend{}, err
@@ -185,7 +181,7 @@ func (c *Client) GetRelations(accountID string, friendIDs []string) (Relation, e
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/relations", accountID),
+		fmt.Sprintf("friends/api/v1/%s/relations", url.PathEscape(accountID)),
 		rest.WithQueryParameters(query),
 	)
 	if err != nil {
@@ -209,7 +205,7 @@ func (c *Client) GetRequestsIncoming(accountID string) ([]Friend, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/incoming", accountID),
+		fmt.Sprintf("friends/api/v1/%s/incoming", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return []Friend{}, err
@@ -232,7 +228,7 @@ func (c *Client) GetRequestsOutgoing(accountID string) ([]Friend, error) {
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/outgoing", accountID),
+		fmt.Sprintf("friends/api/v1/%s/outgoing", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return []Friend{}, err
@@ -255,7 +251,7 @@ func (c *Client) RemoveAllFriends(accountID string) error {
 	req, err := rest.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends", accountID),
+		fmt.Sprintf("friends/api/v1/%s/friends", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return err
@@ -266,18 +262,14 @@ func (c *Client) RemoveAllFriends(accountID string) error {
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }
 
 func (c *Client) RemoveFriend(accountID string, targetID string) error {
 	req, err := rest.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
-		fmt.Sprintf("friends/api/v1/%s/friends/%s", accountID, targetID),
+		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
 	)
 	if err != nil {
 		return err
@@ -288,9 +280,5 @@ func (c *Client) RemoveFriend(accountID string, targetID string) error {
 		return err
 	}
 
-	if err = rest.DecodeResponse(res, new(any)); err != nil {
-		return err
-	}
-
-	return nil
+	return rest.CheckResponse(res)
 }

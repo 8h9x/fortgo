@@ -11,14 +11,15 @@ const (
 type CosmeticLoadoutSchema string
 
 const (
-	CosmeticLoadoutSchemaCharacter CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Character"
-	CosmeticLoadoutSchemaEmotes    CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Emotes"
-	CosmeticLoadoutSchemaJam       CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Jam"
-	CosmeticLoadoutSchemaMimosa    CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Mimosa"
-	CosmeticLoadoutSchemaPlatform  CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Platform"
-	CosmeticLoadoutSchemaSparks    CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Sparks"
-	CosmeticLoadoutSchemaVehicle   CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Vehicle"
-	CosmeticLoadoutSchemaWraps     CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Wraps"
+	CosmeticLoadoutSchemaCharacter  CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Character"
+	CosmeticLoadoutSchemaEmotes     CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Emotes"
+	CosmeticLoadoutSchemaJam        CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Jam"
+	CosmeticLoadoutSchemaMimosa     CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Mimosa"
+	CosmeticLoadoutSchemaPlatform   CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Platform"
+	CosmeticLoadoutSchemaSparks     CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Sparks"
+	CosmeticLoadoutSchemaVehicle    CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Vehicle"
+	CosmeticLoadoutSchemaVehicleSUV CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Vehicle_SUV"
+	CosmeticLoadoutSchemaWraps      CosmeticLoadoutSchema = "CosmeticLoadout:LoadoutSchema_Wraps"
 )
 
 type PresetFavoriteStatus string
@@ -61,6 +62,7 @@ type LoadoutPreset struct {
 	CreationTime time.Time     `json:"creationTime"`
 	UpdatedTime  time.Time     `json:"updatedTime"`
 	LoadoutSlots []LoadoutSlot `json:"loadoutSlots"`
+	DisplayName  string        `json:"displayName,omitempty"`
 }
 
 type ActiveLoadoutGroup struct {
@@ -94,10 +96,10 @@ type LockerItems struct {
 
 type UpdateActiveLockerLoadoutPayload struct {
 	Loadouts             map[CosmeticLoadoutSchema]Loadout `json:"loadouts"`
-	ShuffleType          ShuffleType                       `json:"shuffleType"`
-	EquippedPresetItemID string                            `json:"equippedPresetItemId"`
-	AthenaItemID         string                            `json:"athenaItemId"`
-	CreationTime         time.Time                         `json:"creationTime"`
+	ShuffleType          ShuffleType                       `json:"shuffleType,omitempty"`
+	EquippedPresetItemID string                            `json:"equippedPresetItemId,omitempty"`
+	AthenaItemID         string                            `json:"athenaItemId,omitempty"`
+	CreationTime         time.Time                         `json:"creationTime,omitzero"`
 }
 
 type ChangeCompanionNamePayload struct {
@@ -106,7 +108,7 @@ type ChangeCompanionNamePayload struct {
 }
 
 type LockInImmutableItemPayload struct {
-	Variants map[string]ItemCustomization `json:"variants"`
+	Variants map[string]CosmeticItemVariant `json:"variants"`
 }
 
 type CosmeticItemVariant struct {

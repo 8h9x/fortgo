@@ -3,6 +3,7 @@ package links
 import (
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/rest"
@@ -12,7 +13,7 @@ func (c *Client) CreateUserMnemonic(namespace string, accountID string, payload 
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.LinksService,
-		fmt.Sprintf("links/api/%s/author/%s", namespace, accountID),
+		fmt.Sprintf("links/api/%s/author/%s", url.PathEscape(namespace), url.PathEscape(accountID)),
 		rest.WithJSONBody(payload),
 	)
 	if err != nil {

@@ -13,7 +13,7 @@ func (c *Client) CreateDeviceAuth(accountId string) (DeviceAuth, error) {
 	req, err := rest.NewRequest(
 		http.MethodPost,
 		consts.AccountService,
-		fmt.Sprintf("account/api/public/account/%s/deviceAuth", accountId),
+		fmt.Sprintf("account/api/public/account/%s/deviceAuth", url.PathEscape(accountId)),
 	)
 	if err != nil {
 		return DeviceAuth{}, err
@@ -80,8 +80,13 @@ func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, err
 }
 
 func (c *Client) GetToken(authClient *AuthClient, tokenGrant TokenGrant, tokenType TokenType) (Token, error) {
-	v := tokenGrant.Clone()
-	v.Set("token_type", string(tokenType))
+	v := url.Values{}
+	if tokenGrant != nil {
+		v = tokenGrant.Clone()
+	}
+	if tokenType != "" {
+		v.Set("token_type", string(tokenType))
+	}
 
 	req, err := rest.NewRequest(
 		http.MethodPost,

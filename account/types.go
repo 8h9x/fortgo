@@ -123,7 +123,7 @@ type getUsersByExternalIDBulkPayload struct {
 
 type VerifyTokenResponsePermission struct {
 	Resource string `json:"resource"`
-	Action   string `json:"action"`
+	Action   int    `json:"action"`
 }
 
 type VerifyTokenResponse struct {
@@ -164,9 +164,10 @@ type DeviceAuth struct {
 }
 
 type ExchangeResponse struct {
-	Code             string `json:"code"`
-	CreatingClientID string `json:"creatingClientId"`
-	ExpiresInSeconds int    `json:"expiresInSeconds"`
+	Code              string `json:"code"`
+	CreatingClientID  string `json:"creatingClientId"`
+	ConsumingClientID string `json:"consumingClientId,omitempty"`
+	ExpiresInSeconds  int    `json:"expiresInSeconds"`
 }
 
 type GetDeviceCodeResponse struct {
