@@ -16,6 +16,23 @@ type Token struct {
 	TokenType        string    `json:"token_type"`
 }
 
+type ConnectToken struct {
+	AccessToken          string    `json:"access_token"`
+	TokenType            string    `json:"token_type"`
+	ExpiresAt            time.Time `json:"expires_at"`
+	ExpiresIn            int       `json:"expires_in"`
+	Nonce                string    `json:"nonce"`
+	Features             []string  `json:"features"`
+	OrganizationID       string    `json:"organization_id"`
+	ProductID            string    `json:"product_id"`
+	SandboxID            string    `json:"sandbox_id"`
+	DeploymentID         string    `json:"deployment_id"`
+	OrganizationUserID   string    `json:"organization_user_id"`
+	ProductUserID        string    `json:"product_user_id"`
+	ProductUserIDCreated bool      `json:"product_user_id_created"`
+	IDToken              string    `json:"id_token"`
+}
+
 type ExchangeResponse struct {
 	Code             string `json:"code"`
 	CreatingClientID string `json:"creatingClientId"`

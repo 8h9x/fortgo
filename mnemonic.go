@@ -8,5 +8,9 @@ type Mnemonic struct {
 }
 
 func (m *Mnemonic) GetRelated() (links.GetRelatedMnemonicsResponse, error) {
-	return m.client.LinkService.GetRelatedMnemonics(links.NamespaceFortnite, m.Mnemonic, m.Version)
+	ns := links.Namespace(m.Namespace)
+	if ns == "" {
+		ns = links.NamespaceFortnite
+	}
+	return m.client.LinkService.GetRelatedMnemonics(ns, m.Mnemonic, m.Version)
 }

@@ -11,4 +11,7 @@ type requestConfig struct {
 	body    io.Reader
 	headers map[string]string
 	query   url.Values
+	noAuth  bool
 }
+
+type noAuthContextKey struct{}

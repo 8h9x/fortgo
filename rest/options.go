@@ -2,6 +2,7 @@ package rest
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,7 +39,9 @@ func WithQueryParameters(query url.Values) Option {
 			cfg.query = make(url.Values)
 		}
 
-		maps.Copy(cfg.query, query)
+		for k, vs := range query {
+			cfg.query[k] = append([]string(nil), vs...)
+		}
 
 		return nil
 	}
@@ -64,6 +67,14 @@ func WithJSONBody(v any) Option {
 	}
 }
 
+func WithRawJSONBody(raw string) Option {
+	return func(cfg *requestConfig) error {
+		cfg.body = strings.NewReader(raw)
+		cfg.headers["Content-Type"] = "application/json"
+		return nil
+	}
+}
+
 func WithTextBody(text string) Option {
 	return func(cfg *requestConfig) error {
 		cfg.body = strings.NewReader(text)
@@ -78,4 +89,19 @@ func WithBearerToken(accessToken string) Option {
 
 func WithBasicToken(basicToken string) Option {
 	return WithHeader("Authorization", fmt.Sprintf("Basic %s", basicToken))
+}
+
+func WithoutAuth() Option {
+	return func(cfg *requestConfig) error {
+		cfg.noAuth = true
+		return nil
+	}
+}
+
+func IsNoAuth(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(noAuthContextKey{}).(bool)
+	return v
 }

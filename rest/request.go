@@ -1,11 +1,14 @@
 package rest
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 func NewRequest(method, baseURL, pathname string, opts ...Option) (*http.Request, error) {
@@ -29,7 +32,12 @@ func NewRequest(method, baseURL, pathname string, opts ...Option) (*http.Request
 		reqURL.RawQuery = cfg.query.Encode()
 	}
 
-	req, err := http.NewRequest(method, reqURL.String(), cfg.body)
+	ctx := context.Background()
+	if cfg.noAuth {
+		ctx = context.WithValue(ctx, noAuthContextKey{}, true)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, reqURL.String(), cfg.body)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -39,8 +47,42 @@ func NewRequest(method, baseURL, pathname string, opts ...Option) (*http.Request
 	return req, nil
 }
 
+func parseErrorResponse(resp *http.Response) error {
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("unexpected HTTP status %d (failed to read body: %w)", resp.StatusCode, err)
+	}
+
+	var apiErr EpicGamesRestError
+	if len(body) > 0 && json.Unmarshal(body, &apiErr) == nil && (apiErr.ErrorCode != "" || apiErr.ErrorMessage != "") {
+		apiErr.StatusCode = resp.StatusCode
+		return &apiErr
+	}
+
+	return fmt.Errorf("unexpected HTTP status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+}
+
+func CheckResponse(resp *http.Response) error {
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return parseErrorResponse(resp)
+	}
+
+	_, _ = io.Copy(io.Discard, resp.Body)
+	return nil
+}
+
 func DecodeResponse[T any](resp *http.Response, out *T) error {
 	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return parseErrorResponse(resp)
+	}
+
+	if resp.StatusCode == http.StatusNoContent || out == nil {
+		return nil
+	}
 
 	err := json.NewDecoder(resp.Body).Decode(out)
 	if err != nil {

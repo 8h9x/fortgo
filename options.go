@@ -14,7 +14,7 @@ func WithHttpClient(httpClient *http.Client) Option {
 	}
 }
 
-func WithTokenSource(tokenSource *TokenSource) Option {
+func WithTokenSource(tokenSource TokenSource) Option {
 	return func(cfg *config) {
 		cfg.tokenSource = tokenSource
 	}

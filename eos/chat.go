@@ -47,7 +47,7 @@ func (c *Client) GetConversationSummary(accountID string) (ConversationSummary, 
 	req, err := rest.NewRequest(
 		http.MethodGet,
 		consts.EOSService,
-		fmt.Sprintf("chat/v1/public/_/users/%s/summary", accountID),
+		fmt.Sprintf("chat/v1/public/_/users/%s/summary", url.PathEscape(accountID)),
 	)
 	if err != nil {
 		return ConversationSummary{}, err

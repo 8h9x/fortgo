@@ -8,6 +8,10 @@ type ClientUser struct {
 }
 
 func (u *ClientUser) ID() string {
+	if u.client != nil {
+		u.client.mu.RLock()
+		defer u.client.mu.RUnlock()
+	}
 	return u.id
 }
 

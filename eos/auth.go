@@ -1,7 +1,10 @@
 package eos
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/8h9x/fortgo/account"
@@ -56,10 +59,13 @@ func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, err
 	return data, err
 }
 
-func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.TokenGrant, tokenType account.TokenType, scope ...string) (Token, error) {
-	tokenGrant.Set("token_type", string(tokenType))
+func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.TokenGrant, scope ...string) (Token, error) {
+	v := url.Values{}
+	if tokenGrant != nil {
+		v = tokenGrant.Clone()
+	}
 	if len(scope) > 0 {
-		tokenGrant.Set("scope", strings.Join(scope, " "))
+		v.Set("scope", strings.Join(scope, " "))
 	}
 
 	req, err := rest.NewRequest(
@@ -67,7 +73,7 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 		consts.EOSServiceAuth,
 		"token",
 		rest.WithBasicToken(authClient.Base64()),
-		rest.WithFormBody(tokenGrant),
+		rest.WithFormBody(v),
 	)
 	if err != nil {
 		return Token{}, err
@@ -84,6 +90,48 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 	}
 
 	return data, err
+}
+
+func (c *Client) GetConnectToken(authClient *account.AuthClient, accessToken string, deploymentID string, nonce string) (ConnectToken, error) {
+	if nonce == "" {
+		buf := make([]byte, 16)
+		if _, err := rand.Read(buf); err == nil {
+			nonce = hex.EncodeToString(buf)
+		} else {
+			nonce = "_"
+		}
+	}
+
+	v := url.Values{
+		"grant_type":          {"external_auth"},
+		"external_auth_type":  {"epicgames_access_token"},
+		"external_auth_token": {accessToken},
+		"deployment_id":       {deploymentID},
+		"nonce":               {nonce},
+	}
+
+	req, err := rest.NewRequest(
+		http.MethodPost,
+		consts.EOSConnectAuthService,
+		"oauth/token",
+		rest.WithBasicToken(authClient.Base64()),
+		rest.WithFormBody(v),
+	)
+	if err != nil {
+		return ConnectToken{}, err
+	}
+
+	res, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return ConnectToken{}, err
+	}
+
+	var data ConnectToken
+	if err = rest.DecodeResponse(res, &data); err != nil {
+		return ConnectToken{}, err
+	}
+
+	return data, nil
 }
 
 //func (c Client) DeviceCodeLogin(clientId string, clientSecret string, deviceCode string) (credentials UserCredentials, err error) {
