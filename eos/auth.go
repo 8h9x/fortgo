@@ -44,6 +44,7 @@ func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDe
 		consts.EOSServiceAuth,
 		"deviceAuthorization",
 		request.WithBearerToken(clientToken.AccessToken),
+		request.WithFormBody(url.Values{"prompt": {"login"}}),
 	)
 	if err != nil {
 		return GetDeviceCodeResponse{}, err
