@@ -47,7 +47,7 @@ func main() {
 
 	if *keyType == "rsa" {
 		rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
-		res, err := client.PublicKeyService.RegisterKeyRSA(&rsaKey.PublicKey)
+		res, err := client.Services.PublicKey.RegisterKeyRSA(&rsaKey.PublicKey)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -55,7 +55,7 @@ func main() {
 		log.Printf("RSA public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s\n", res.Key, base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(rsaKey)), res.JWT)
 	} else {
 		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-		res, err := client.PublicKeyService.RegisterKeyED25519(pub)
+		res, err := client.Services.PublicKey.RegisterKeyED25519(pub)
 		if err != nil {
 			log.Fatal(err)
 		}

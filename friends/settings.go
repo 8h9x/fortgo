@@ -6,11 +6,11 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (ExternalSourcesSettings, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
@@ -25,7 +25,7 @@ func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (E
 	}
 
 	var data ExternalSourcesSettings
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return ExternalSourcesSettings{}, err
 	}
 
@@ -33,11 +33,11 @@ func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (E
 }
 
 func (c *Client) SetExternalSettings(accountID string, source ExternalSource, doNotShowLinkingProposal bool) (ExternalSourcesSettings, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPut,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
-		rest.WithJSONBody(&ExternalSourcesSettings{doNotShowLinkingProposal}),
+		request.WithJSONBody(&ExternalSourcesSettings{doNotShowLinkingProposal}),
 	)
 	if err != nil {
 		return ExternalSourcesSettings{}, err
@@ -49,7 +49,7 @@ func (c *Client) SetExternalSettings(accountID string, source ExternalSource, do
 	}
 
 	var data ExternalSourcesSettings
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return ExternalSourcesSettings{}, err
 	}
 
@@ -57,7 +57,7 @@ func (c *Client) SetExternalSettings(accountID string, source ExternalSource, do
 }
 
 func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),
@@ -72,7 +72,7 @@ func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, e
 	}
 
 	var data FriendsPrivacySettings
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return FriendsPrivacySettings{}, err
 	}
 
@@ -80,11 +80,11 @@ func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, e
 }
 
 func (c *Client) SetPrivacySettings(accountID string, acceptInvites PrivacySettingAcceptInvites, mutualPrivacy PrivacySettingMutualPrivacy) (FriendsPrivacySettings, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPatch,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),
-		rest.WithJSONBody(&FriendsPrivacySettings{acceptInvites, mutualPrivacy}),
+		request.WithJSONBody(&FriendsPrivacySettings{acceptInvites, mutualPrivacy}),
 	)
 	if err != nil {
 		return FriendsPrivacySettings{}, err
@@ -96,7 +96,7 @@ func (c *Client) SetPrivacySettings(accountID string, acceptInvites PrivacySetti
 	}
 
 	var data FriendsPrivacySettings
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return FriendsPrivacySettings{}, err
 	}
 

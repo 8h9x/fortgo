@@ -10,7 +10,7 @@ import (
 	"github.com/8h9x/fortgo"
 	"github.com/8h9x/fortgo/account"
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 const checkInterval = time.Second * 10
@@ -18,7 +18,7 @@ const checkInterval = time.Second * 10
 func main() {
 	client := fortgo.NewClient()
 
-	clientToken, err := client.AccountService.GetToken(
+	clientToken, err := client.Services.Account.GetToken(
 		account.FortnitePS4USClient,
 		account.TokenGrantClientCredentials(),
 		account.TokenTypeDefault,
@@ -27,7 +27,7 @@ func main() {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
 
-	deviceAuthorization, err := client.AccountService.CreateDeviceCode(clientToken)
+	deviceAuthorization, err := client.Services.Account.CreateDeviceCode(clientToken)
 	if err != nil {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
@@ -61,13 +61,13 @@ func waitForConfirmAndGetToken(client *fortgo.Client, deviceCode string, interva
 		case <-ctx.Done():
 			return account.Token{}, ctx.Err()
 		case <-ticker.C:
-			token, err := client.AccountService.GetToken(
+			token, err := client.Services.Account.GetToken(
 				client.AuthClient(),
 				account.TokenGrantDeviceCode(deviceCode),
 				account.TokenTypeEG1,
 			)
 			if err != nil {
-				var apiErr *rest.EpicGamesRestError
+				var apiErr *request.EpicGamesRestError
 				if errors.As(err, &apiErr) && apiErr.ErrorCode == consts.ErrorAuthorizationPending {
 					log.Println(err)
 					continue

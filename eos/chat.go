@@ -6,7 +6,7 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) CreateConversation(title string, conversationType string, members []string, createIfExists bool) (Conversation, error) {
@@ -15,12 +15,12 @@ func (c *Client) CreateConversation(title string, conversationType string, membe
 		query.Add("createIfExists", "true")
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.EOSService,
 		"chat/v1/public/_/conversations",
-		rest.WithQueryParameters(query),
-		rest.WithJSONBody(&CreateConversationPayload{
+		request.WithQueryParameters(query),
+		request.WithJSONBody(&CreateConversationPayload{
 			Title:   title,
 			Type:    conversationType,
 			Members: members,
@@ -36,7 +36,7 @@ func (c *Client) CreateConversation(title string, conversationType string, membe
 	}
 
 	var data Conversation
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return Conversation{}, err
 	}
 
@@ -44,7 +44,7 @@ func (c *Client) CreateConversation(title string, conversationType string, membe
 }
 
 func (c *Client) GetConversationSummary(accountID string) (ConversationSummary, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.EOSService,
 		fmt.Sprintf("chat/v1/public/_/users/%s/summary", url.PathEscape(accountID)),
@@ -59,7 +59,7 @@ func (c *Client) GetConversationSummary(accountID string) (ConversationSummary, 
 	}
 
 	var data ConversationSummary
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return ConversationSummary{}, err
 	}
 

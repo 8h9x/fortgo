@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](httpClient *http.Client, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (T, error) {
@@ -30,11 +30,11 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 		query.Set("includeActivationHistory", "true")
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic/%s", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
-		rest.WithQueryParameters(query),
+		request.WithQueryParameters(query),
 	)
 	if err != nil {
 		return data, err
@@ -45,7 +45,7 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 		return data, err
 	}
 
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return data, err
 	}
 
@@ -70,11 +70,11 @@ func (c *Client) GetRelatedMnemonics(namespace Namespace, mnemonic string, versi
 		query.Set("v", strconv.Itoa(version))
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic/%s/related", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
-		rest.WithQueryParameters(query),
+		request.WithQueryParameters(query),
 	)
 	if err != nil {
 		return GetRelatedMnemonicsResponse{}, err
@@ -86,7 +86,7 @@ func (c *Client) GetRelatedMnemonics(namespace Namespace, mnemonic string, versi
 	}
 
 	var data GetRelatedMnemonicsResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return GetRelatedMnemonicsResponse{}, err
 	}
 
@@ -99,12 +99,12 @@ func (c *Client) GetMnemonicInfoBulk(namespace Namespace, mnemonics []GetMnemoni
 		query.Set("ignoreFailures", "true")
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic", url.PathEscape(string(namespace))),
-		rest.WithQueryParameters(query),
-		rest.WithJSONBody(&mnemonics),
+		request.WithQueryParameters(query),
+		request.WithJSONBody(&mnemonics),
 	)
 	if err != nil {
 		return []MnemonicData{}, err
@@ -116,7 +116,7 @@ func (c *Client) GetMnemonicInfoBulk(namespace Namespace, mnemonics []GetMnemoni
 	}
 
 	var data []MnemonicData
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return []MnemonicData{}, err
 	}
 

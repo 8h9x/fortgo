@@ -7,7 +7,7 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 type ProfileRoute string
@@ -19,7 +19,7 @@ const (
 )
 
 func (c *Client) GetMCPVersion() (MCPVersionResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.FortniteMCPService,
 		"fortnite/api/version",
@@ -34,7 +34,7 @@ func (c *Client) GetMCPVersion() (MCPVersionResponse, error) {
 	}
 
 	var data MCPVersionResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return MCPVersionResponse{}, err
 	}
 
@@ -53,15 +53,15 @@ func (c *Client) ComposeProfileOperationWithRoute(accountID string, route Profil
 	if route == "" {
 		route = ProfileRouteClient
 	}
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.FortniteMCPService,
 		fmt.Sprintf("fortnite/api/game/v2/profile/%s/%s/%s", url.PathEscape(accountID), url.PathEscape(string(route)), url.PathEscape(operation)),
-		rest.WithQueryParameters(url.Values{
+		request.WithQueryParameters(url.Values{
 			"profileId": {profileID},
 			"rvn":       {"-1"},
 		}),
-		rest.WithRawJSONBody(payload),
+		request.WithRawJSONBody(payload),
 	)
 	if err != nil {
 		return nil, err

@@ -12,5 +12,5 @@ func (m *Mnemonic) GetRelated() (links.GetRelatedMnemonicsResponse, error) {
 	if ns == "" {
 		ns = links.NamespaceFortnite
 	}
-	return m.client.LinkService.GetRelatedMnemonics(ns, m.Mnemonic, m.Version)
+	return m.client.Services.Link.GetRelatedMnemonics(ns, m.Mnemonic, m.Version)
 }

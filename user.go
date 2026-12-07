@@ -16,5 +16,5 @@ func (u *ClientUser) ID() string {
 }
 
 func (u *ClientUser) FetchFriends() ([]friends.Friend, error) {
-	return u.client.FriendService.GetFriendsList(u.ID())
+	return u.client.Services.Friend.GetFriendsList(u.ID())
 }

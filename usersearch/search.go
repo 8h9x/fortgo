@@ -6,7 +6,7 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) Search(accountID string, platform Platform, term string) (SearchUsersResponse, error) {
@@ -14,11 +14,11 @@ func (c *Client) Search(accountID string, platform Platform, term string) (Searc
 	query.Set("platform", string(platform))
 	query.Set("prefix", term)
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.UserSearchService,
 		fmt.Sprintf("api/v1/search/%s", url.PathEscape(accountID)),
-		rest.WithQueryParameters(query),
+		request.WithQueryParameters(query),
 	)
 	if err != nil {
 		return SearchUsersResponse{}, err
@@ -30,7 +30,7 @@ func (c *Client) Search(accountID string, platform Platform, term string) (Searc
 	}
 
 	var data SearchUsersResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return SearchUsersResponse{}, err
 	}
 

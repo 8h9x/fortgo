@@ -51,7 +51,7 @@ func main() {
 	if shouldGenerate {
 		log.Println("Generating new deviceAuth...")
 
-		deviceAuth, err := client.AccountService.CreateDeviceAuth(client.CurrentCredentials().AccountID)
+		deviceAuth, err := client.Services.Account.CreateDeviceAuth(client.CurrentCredentials().AccountID)
 		if err != nil {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}

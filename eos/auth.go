@@ -9,11 +9,11 @@ import (
 
 	"github.com/8h9x/fortgo/account"
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) GetExchangeCode() (ExchangeResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.EOSServiceAuth,
 		"exchange",
@@ -28,7 +28,7 @@ func (c *Client) GetExchangeCode() (ExchangeResponse, error) {
 	}
 
 	var data ExchangeResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return ExchangeResponse{}, err
 	}
 
@@ -36,11 +36,11 @@ func (c *Client) GetExchangeCode() (ExchangeResponse, error) {
 }
 
 func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.EOSServiceAuth,
 		"deviceAuthorization",
-		rest.WithBearerToken(clientToken.AccessToken),
+		request.WithBearerToken(clientToken.AccessToken),
 	)
 	if err != nil {
 		return GetDeviceCodeResponse{}, err
@@ -52,7 +52,7 @@ func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, err
 	}
 
 	var data GetDeviceCodeResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return GetDeviceCodeResponse{}, err
 	}
 
@@ -68,12 +68,12 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 		v.Set("scope", strings.Join(scope, " "))
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.EOSServiceAuth,
 		"token",
-		rest.WithBasicToken(authClient.Base64()),
-		rest.WithFormBody(v),
+		request.WithBasicToken(authClient.Base64()),
+		request.WithFormBody(v),
 	)
 	if err != nil {
 		return Token{}, err
@@ -85,7 +85,7 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 	}
 
 	var data Token
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return Token{}, err
 	}
 
@@ -110,12 +110,12 @@ func (c *Client) GetConnectToken(authClient *account.AuthClient, accessToken str
 		"nonce":               {nonce},
 	}
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.EOSConnectAuthService,
 		"oauth/token",
-		rest.WithBasicToken(authClient.Base64()),
-		rest.WithFormBody(v),
+		request.WithBasicToken(authClient.Base64()),
+		request.WithFormBody(v),
 	)
 	if err != nil {
 		return ConnectToken{}, err
@@ -127,7 +127,7 @@ func (c *Client) GetConnectToken(authClient *account.AuthClient, accessToken str
 	}
 
 	var data ConnectToken
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return ConnectToken{}, err
 	}
 

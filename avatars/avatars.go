@@ -7,18 +7,18 @@ import (
 	"strings"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) Get(accountIDs ...string) (GetAvatarsResponse, error) {
 	query := url.Values{}
 	query.Set("accountIds", strings.Join(accountIDs, ","))
 
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.AvatarService,
 		"v1/avatar/fortnite/ids",
-		rest.WithQueryParameters(query),
+		request.WithQueryParameters(query),
 	)
 	if err != nil {
 		return GetAvatarsResponse{}, err
@@ -30,7 +30,7 @@ func (c *Client) Get(accountIDs ...string) (GetAvatarsResponse, error) {
 	}
 
 	var data GetAvatarsResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return GetAvatarsResponse{}, err
 	}
 

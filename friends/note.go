@@ -6,15 +6,15 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) EditNote(accountID string, friendID string, note string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPut,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/note", url.PathEscape(accountID), url.PathEscape(friendID)),
-		rest.WithTextBody(note),
+		request.WithTextBody(note),
 	)
 	if err != nil {
 		return err
@@ -25,11 +25,11 @@ func (c *Client) EditNote(accountID string, friendID string, note string) error 
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }
 
 func (c *Client) RemoveNote(accountID string, friendID string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/note", url.PathEscape(accountID), url.PathEscape(friendID)),
@@ -43,5 +43,5 @@ func (c *Client) RemoveNote(accountID string, friendID string) error {
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }

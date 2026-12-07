@@ -6,11 +6,11 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) Block(accountID string, targetID string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
@@ -24,11 +24,11 @@ func (c *Client) Block(accountID string, targetID string) error {
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }
 
 func (c *Client) GetBlockedList(accountID string) ([]BlockedPlayer, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist", url.PathEscape(accountID)),
@@ -43,7 +43,7 @@ func (c *Client) GetBlockedList(accountID string) ([]BlockedPlayer, error) {
 	}
 
 	var data []BlockedPlayer
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return []BlockedPlayer{}, err
 	}
 
@@ -51,7 +51,7 @@ func (c *Client) GetBlockedList(accountID string) ([]BlockedPlayer, error) {
 }
 
 func (c *Client) Unblock(accountID string, targetID string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
@@ -65,5 +65,5 @@ func (c *Client) Unblock(accountID string, targetID string) error {
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }

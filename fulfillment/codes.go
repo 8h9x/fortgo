@@ -6,11 +6,11 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCodeResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.FulfillmentService,
 		fmt.Sprintf("fulfillment/api/public/accounts/%s/codes/%s", url.PathEscape(accountID), url.PathEscape(code)),
@@ -25,7 +25,7 @@ func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCode
 	}
 
 	var data RedeemCodeResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return RedeemCodeResponse{}, err
 	}
 
@@ -33,7 +33,7 @@ func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCode
 }
 
 func (c *Client) RedeemCodeForIdentity(identityID string, code string) (RedeemCodeResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.FulfillmentService,
 		fmt.Sprintf("fulfillment/api/public/identities/%s/codes/%s", url.PathEscape(identityID), url.PathEscape(code)),
@@ -48,7 +48,7 @@ func (c *Client) RedeemCodeForIdentity(identityID string, code string) (RedeemCo
 	}
 
 	var data RedeemCodeResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return RedeemCodeResponse{}, err
 	}
 

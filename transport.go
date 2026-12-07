@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 type authenticatedTransport struct {
@@ -39,7 +39,7 @@ func (t *authenticatedTransport) RoundTrip(r *http.Request) (*http.Response, err
 		}
 	}
 
-	if r.Header.Get("Authorization") == "" && !rest.IsNoAuth(r.Context()) && t.src != nil {
+	if r.Header.Get("Authorization") == "" && !request.IsNoAuth(r.Context()) && t.src != nil {
 		token, err := t.src.Token(r.Context())
 		if err != nil {
 			return nil, err

@@ -4,16 +4,16 @@ import (
 	"net/http"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) GetAnticheatProvider(payload *AnticheatProviderPayload) (AnticheatProviderResponse, error) {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPost,
 		consts.CalderaService,
 		"caldera/api/v1/launcher/racp",
-		rest.WithoutAuth(),
-		rest.WithJSONBody(payload),
+		request.WithoutAuth(),
+		request.WithJSONBody(payload),
 	)
 	if err != nil {
 		return AnticheatProviderResponse{}, err
@@ -25,7 +25,7 @@ func (c *Client) GetAnticheatProvider(payload *AnticheatProviderPayload) (Antich
 	}
 
 	var data AnticheatProviderResponse
-	if err = rest.DecodeResponse(res, &data); err != nil {
+	if err = request.DecodeResponse(res, &data); err != nil {
 		return AnticheatProviderResponse{}, err
 	}
 

@@ -6,15 +6,15 @@ import (
 	"net/url"
 
 	"github.com/8h9x/fortgo/consts"
-	"github.com/8h9x/fortgo/rest"
+	"github.com/8h9x/fortgo/request"
 )
 
 func (c *Client) EditAlias(accountID string, friendID string, alias string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodPut,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", url.PathEscape(accountID), url.PathEscape(friendID)),
-		rest.WithTextBody(alias),
+		request.WithTextBody(alias),
 	)
 	if err != nil {
 		return err
@@ -25,15 +25,15 @@ func (c *Client) EditAlias(accountID string, friendID string, alias string) erro
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }
 
 func (c *Client) RemoveAlias(accountID string, friendID string) error {
-	req, err := rest.NewRequest(
+	req, err := request.NewRequest(
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/alias", url.PathEscape(accountID), url.PathEscape(friendID)),
-		rest.WithHeader("Content-Type", "text/plain"),
+		request.WithHeader("Content-Type", "text/plain"),
 	)
 	if err != nil {
 		return err
@@ -44,5 +44,5 @@ func (c *Client) RemoveAlias(accountID string, friendID string) error {
 		return err
 	}
 
-	return rest.CheckResponse(res)
+	return request.CheckResponse(res)
 }
