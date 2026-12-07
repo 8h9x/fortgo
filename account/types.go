@@ -151,16 +151,51 @@ type VerifyTokenResponse struct {
 	Perms          []VerifyTokenResponsePermission `json:"perms"`
 }
 
+type DeviceAuthMeta struct {
+	DateTime  time.Time `json:"dateTime"`
+	IpAddress string    `json:"ipAddress"`
+	Location  string    `json:"location"`
+}
+
 type DeviceAuth struct {
-	AccountID string `json:"accountId"`
-	Created   struct {
-		DateTime  time.Time `json:"dateTime"`
-		IpAddress string    `json:"ipAddress"`
-		Location  string    `json:"location"`
-	} `json:"created"`
-	DeviceID  string `json:"deviceId"`
-	Secret    string `json:"secret"`
-	UserAgent string `json:"userAgent"`
+	AccountID  string          `json:"accountId"`
+	Created    DeviceAuthMeta  `json:"created"`
+	LastAccess *DeviceAuthMeta `json:"lastAccess,omitempty"`
+	DeviceID   string          `json:"deviceId"`
+	Secret     string          `json:"secret,omitempty"`
+	UserAgent  string          `json:"userAgent"`
+}
+
+type CodeChallengeMethod string
+
+const (
+	CodeChallengeMethodS256  CodeChallengeMethod = "S256"
+	CodeChallengeMethodPlain CodeChallengeMethod = "plain"
+)
+
+type ExchangeCodePayload struct {
+	ConsumingClientID   string
+	CodeChallenge       string
+	CodeChallengeMethod CodeChallengeMethod
+}
+
+func NewExchangeCodeConfig() *ExchangeCodePayload {
+	return &ExchangeCodePayload{}
+}
+
+func (c *ExchangeCodePayload) WithConsumingClientID(consumingClientID string) *ExchangeCodePayload {
+	c.ConsumingClientID = consumingClientID
+	return c
+}
+
+func (c *ExchangeCodePayload) WithCodeChallenge(codeChallenge string) *ExchangeCodePayload {
+	c.CodeChallenge = codeChallenge
+	return c
+}
+
+func (c *ExchangeCodePayload) WithCodeChallengeMethod(method CodeChallengeMethod) *ExchangeCodePayload {
+	c.CodeChallengeMethod = method
+	return c
 }
 
 type ExchangeResponse struct {
@@ -179,4 +214,57 @@ type GetDeviceCodeResponse struct {
 	ExpiresIn               int    `json:"expires_in"`
 	Interval                int    `json:"interval"`
 	ClientID                string `json:"client_id"`
+}
+
+type KillSessionType string
+
+const (
+	KillSessionTypeOthersAccountClientService KillSessionType = "OTHERS_ACCOUNT_CLIENT_SERVICE"
+	KillSessionTypeOthersAccountClient        KillSessionType = "OTHERS_ACCOUNT_CLIENT"
+	KillSessionTypeOthersSameSourceID         KillSessionType = "OTHERS_SAME_SOURCE_ID"
+	KillSessionTypeOthers                     KillSessionType = "OTHERS"
+	KillSessionTypeAll                        KillSessionType = "ALL"
+	KillSessionTypeAllAccountClient           KillSessionType = "ALL_ACCOUNT_CLIENT"
+)
+
+type ContinuationTokenInfo struct {
+	TokenID          string   `json:"tokenId"`
+	ShortTokenID     string   `json:"shortTokenId"`
+	ClientID         string   `json:"clientId"`
+	AccountID        string   `json:"accountId"`
+	Scopes           []string `json:"scopes"`
+	CorrectiveAction string   `json:"correctiveAction"`
+	AgeGateRequired  bool     `json:"ageGateRequired"`
+	ACR              string   `json:"acr"`
+}
+
+type TokenInfoResponse struct {
+	Active        bool      `json:"active"`
+	TokenType     string    `json:"token_type,omitempty"`
+	ExpiresIn     int       `json:"expires_in,omitempty"`
+	ExpiresAt     time.Time `json:"expires_at,omitzero"`
+	ClientID      string    `json:"client_id,omitempty"`
+	ApplicationID string    `json:"application_id,omitempty"`
+}
+
+type platformTokenPayload struct {
+	ExchangeCode string `json:"exchangeCode"`
+}
+
+type PlatformTokenResponse struct {
+	AccessToken string    `json:"accessToken"`
+	ExpiresIn   int       `json:"expiresIn"`
+	ExpiresAt   time.Time `json:"expiresAt"`
+}
+
+type JWKSKey struct {
+	KTY string `json:"kty"`
+	E   string `json:"e"`
+	KID string `json:"kid"`
+	Alg string `json:"alg"`
+	N   string `json:"n"`
+}
+
+type JWKSResponse struct {
+	Keys []JWKSKey `json:"keys"`
 }

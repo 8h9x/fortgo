@@ -32,3 +32,27 @@ func (c *Client) GetPublicKey(thumbprint string) (GetPublicKeyResponse, error) {
 
 	return data, err
 }
+
+func (c *Client) GetEpicIDPublicKeys() (JWKSResponse, error) {
+	req, err := request.NewRequest(
+		http.MethodGet,
+		consts.EOSServiceAuth,
+		".well-known/jwks.json",
+		request.WithoutAuth(),
+	)
+	if err != nil {
+		return JWKSResponse{}, err
+	}
+
+	res, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return JWKSResponse{}, err
+	}
+
+	var data JWKSResponse
+	if err = request.DecodeResponse(res, &data); err != nil {
+		return JWKSResponse{}, err
+	}
+
+	return data, nil
+}
