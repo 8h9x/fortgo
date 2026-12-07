@@ -9,6 +9,7 @@ import (
 
 	"github.com/8h9x/fortgo"
 	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
 )
@@ -16,19 +17,20 @@ import (
 const checkInterval = time.Second * 10
 
 func main() {
-	client := fortgo.NewClient()
+	ctx := context.Background()
+	authSvc := account.New(auth.NewHTTPClient(nil))
 
-	clientToken, err := client.Services.Account.GetToken(
-		context.Background(),
-		account.FortnitePS4USClient,
-		account.TokenGrantClientCredentials(),
-		account.TokenTypeDefault,
+	clientToken, err := authSvc.GetToken(
+		ctx,
+		auth.FortnitePS4USClient,
+		auth.TokenGrantClientCredentials(),
+		auth.TokenTypeDefault,
 	)
 	if err != nil {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
 
-	deviceAuthorization, err := client.Services.Account.CreateDeviceCode(context.Background(), clientToken)
+	deviceAuthorization, err := authSvc.CreateDeviceCode(ctx, clientToken)
 	if err != nil {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
@@ -37,12 +39,17 @@ func main() {
 
 	fmt.Printf("Visit this URL: %s\nthen press 'Confirm' on the epic games login page.\n\nThis login flow will time out in %v minutes\n", deviceAuthorization.VerificationURIComplete, timeout.Minutes())
 
-	token, err := waitForConfirmAndGetToken(client, deviceAuthorization.DeviceCode, checkInterval, timeout)
+	token, err := waitForConfirmAndGetToken(authSvc, auth.FortnitePS4USClient, deviceAuthorization.DeviceCode, checkInterval, timeout)
 	if err != nil {
 		log.Fatal("Failed to login: ", err)
 	}
 
-	err = client.ConnectWithToken(token)
+	client := fortgo.NewClient(
+		fortgo.WithAuthClient(auth.FortnitePS4USClient),
+		fortgo.WithToken(token.AuthToken()),
+	)
+
+	err = client.Connect(ctx)
 	if err != nil {
 		log.Fatal("Failed to connect to client", err)
 	}
@@ -50,7 +57,7 @@ func main() {
 	log.Println("Fortgo client connected!")
 }
 
-func waitForConfirmAndGetToken(client *fortgo.Client, deviceCode string, interval, timeout time.Duration) (account.Token, error) {
+func waitForConfirmAndGetToken(authSvc *account.Client, authClient *auth.AuthClient, deviceCode string, interval, timeout time.Duration) (account.Token, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
@@ -62,11 +69,11 @@ func waitForConfirmAndGetToken(client *fortgo.Client, deviceCode string, interva
 		case <-ctx.Done():
 			return account.Token{}, ctx.Err()
 		case <-ticker.C:
-			token, err := client.Services.Account.GetToken(
+			token, err := authSvc.GetToken(
 				ctx,
-				client.AuthClient(),
-				account.TokenGrantDeviceCode(deviceCode),
-				account.TokenTypeEG1,
+				authClient,
+				auth.TokenGrantDeviceCode(deviceCode),
+				auth.TokenTypeEG1,
 			)
 			if err != nil {
 				var apiErr *request.EpicGamesRestError

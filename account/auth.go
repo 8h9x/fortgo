@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 
+	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
 )
@@ -183,7 +184,7 @@ func (c *Client) DeleteDeviceCode(ctx context.Context, userCode string) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetToken(ctx context.Context, authClient *AuthClient, tokenGrant TokenGrant, tokenType TokenType) (Token, error) {
+func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, tokenType auth.TokenType) (Token, error) {
 	v := url.Values{}
 	if tokenGrant != nil {
 		v = tokenGrant.Clone()

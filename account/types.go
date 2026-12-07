@@ -2,16 +2,8 @@ package account
 
 import (
 	"time"
-)
 
-type TokenType string
-
-const (
-	TokenTypeDefault TokenType = "*"
-	TokenTypeEG1     TokenType = "eg1"
-	TokenTypeEP1     TokenType = "ep1"
-	TokenTypeEpicID  TokenType = "epic_id"
-	TokenTypeIDToken TokenType = "id_token"
+	"github.com/8h9x/fortgo/auth"
 )
 
 type GetPublicKeyResponse struct {
@@ -109,6 +101,18 @@ type Token struct {
 	InAppID          string    `json:"in_app_id,omitempty"`
 	ProductID        string    `json:"product_id"`
 	ApplicationID    string    `json:"application_id"`
+}
+
+func (t Token) AuthToken() *auth.Token {
+	return &auth.Token{
+		AccessToken:      t.AccessToken,
+		RefreshToken:     t.RefreshToken,
+		ExpiresAt:        t.ExpiresAt,
+		RefreshExpiresAt: t.RefreshExpiresAt,
+		TokenType:        t.TokenType,
+		AccountID:        t.AccountID,
+		ClientID:         t.ClientID,
+	}
 }
 
 type getUsersByExternalDisplayNameBulkPayload struct {

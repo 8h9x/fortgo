@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
-	"time"
 
 	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/avatars"
 	"github.com/8h9x/fortgo/caldera"
 	"github.com/8h9x/fortgo/consts"
@@ -24,10 +24,15 @@ import (
 )
 
 type config struct {
-	httpClient  *http.Client
-	tokenSource TokenSource
-	authClient  *account.AuthClient
-	tokenGrant  account.TokenGrant
+	httpClient            *http.Client
+	tokenSource           auth.TokenSource
+	initialToken          *auth.Token
+	eosTokenSource        auth.TokenSource
+	eosConnectTokenSource auth.TokenSource
+	authClient            *auth.AuthClient
+	tokenGrant            auth.TokenGrant
+	onTokenRefresh        auth.OnTokenRefresh
+	deploymentID          string
 }
 
 type ClientServices struct {
@@ -48,138 +53,77 @@ type ClientServices struct {
 type Client struct {
 	Me *ClientUser
 
-	mu             sync.RWMutex
-	headerMu       sync.RWMutex
-	config         *config
-	Header         http.Header
-	CredentialsMap map[string]*account.Token
-	OnTokenRefresh OnTokenRefresh
+	mu       sync.RWMutex
+	headerMu sync.RWMutex
+	config   *config
+	Header   http.Header
 
-	tokenSource           *ClientTokenSource
-	tokenSourceEOS        *ClientTokenSourceEOS
-	tokenSourceEOSConnect *ClientTokenSourceEOSConnect
+	accountTokens    auth.TokenSource
+	eosTokens        auth.TokenSource
+	eosConnectTokens auth.TokenSource
+	accountCache     *auth.ReuseTokenSource
+	eosCache         *auth.ReuseTokenSource
+	eosConnectCache  *auth.ReuseTokenSource
 
 	Services *ClientServices
 }
 
-type ClientTokenSource struct {
-	mu    sync.RWMutex
-	token *account.Token
-}
-
-func (s *ClientTokenSource) Token(ctx context.Context) (string, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.token == nil {
-		return "", errors.New("not authenticated: account token is nil")
-	}
-	return s.token.AccessToken, nil
-}
-
-func (s *ClientTokenSource) setToken(token *account.Token) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.token = token
-}
-
-type ClientTokenSourceEOS struct {
-	mu    sync.RWMutex
-	token *eos.Token
-}
-
-func (s *ClientTokenSourceEOS) Token(ctx context.Context) (string, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if s.token == nil {
-		return "", errors.New("not authenticated: EOS token is nil")
-	}
-	return s.token.AccessToken, nil
-}
-
-func (s *ClientTokenSourceEOS) setToken(token *eos.Token) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.token = token
-}
-
-type ClientTokenSourceEOSConnect struct {
-	mu           sync.Mutex
-	client       *Client
-	token        *eos.ConnectToken
-	deploymentID string
-}
-
-func (s *ClientTokenSourceEOSConnect) Token(ctx context.Context) (string, error) {
-	s.mu.Lock()
-	tok := s.token
-	s.mu.Unlock()
-
-	if tok != nil && (tok.ExpiresAt.IsZero() || time.Until(tok.ExpiresAt) > 60*time.Second) {
-		return tok.AccessToken, nil
-	}
-
-	creds := s.client.currentCredentials(ctx)
-	if creds == nil || creds.AccessToken == "" {
-		return "", errors.New("not authenticated: cannot obtain EOS connect token without account credentials")
-	}
-
-	connectTok, err := s.client.Services.EOS.GetConnectToken(ctx, s.client.AuthClient(), creds.AccessToken, s.deploymentID, "")
-	if err != nil {
-		return "", fmt.Errorf("fetch EOS connect token: %w", err)
-	}
-
-	s.mu.Lock()
-	s.token = &connectTok
-	s.mu.Unlock()
-
-	return connectTok.AccessToken, nil
-}
-
-func (s *ClientTokenSourceEOSConnect) setToken(token *eos.ConnectToken) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.token = token
-}
-
 func NewClient(opts ...Option) *Client {
-	tokenSource := &ClientTokenSource{}
-	tokenSourceEOS := &ClientTokenSourceEOS{}
-
 	cfg := &config{
-		authClient: account.FortnitePS4USClient,
+		authClient:   auth.FortnitePS4USClient,
+		deploymentID: consts.DeploymentIDLiveFN,
 	}
 
 	for _, opt := range opts {
 		opt(cfg)
 	}
 
+	if cfg.authClient == nil {
+		cfg.authClient = auth.FortnitePS4USClient
+	}
+	if cfg.deploymentID == "" {
+		cfg.deploymentID = consts.DeploymentIDLiveFN
+	}
+
 	client := &Client{
-		config:         cfg,
-		Header:         make(http.Header),
-		CredentialsMap: make(map[string]*account.Token),
-		tokenSource:    tokenSource,
-		tokenSourceEOS: tokenSourceEOS,
+		config: cfg,
+		Header: make(http.Header),
 	}
-
-	client.tokenSourceEOSConnect = &ClientTokenSourceEOSConnect{
-		client:       client,
-		deploymentID: consts.DeploymentIDLiveFN,
-	}
-
-	activeTokenSource := TokenSource(tokenSource)
-	if cfg.tokenSource != nil {
-		activeTokenSource = cfg.tokenSource
-	}
-
-	baseHTTPClient := cfg.httpClient
-	mainHTTPClient := wrapHTTPClient(baseHTTPClient, activeTokenSource, client.Header, &client.headerMu)
-	eosHTTPClient := wrapHTTPClient(baseHTTPClient, tokenSourceEOS, client.Header, &client.headerMu)
-	eosConnectHTTPClient := wrapHTTPClient(baseHTTPClient, client.tokenSourceEOSConnect, client.Header, &client.headerMu)
-	cfg.httpClient = mainHTTPClient
 
 	client.Me = &ClientUser{
 		client: client,
 	}
+
+	if cfg.tokenSource != nil {
+		client.accountTokens = cfg.tokenSource
+	} else {
+		var reuseOpts []auth.ReuseOption
+		if cfg.onTokenRefresh != nil {
+			reuseOpts = append(reuseOpts, auth.WithOnRefresh(cfg.onTokenRefresh))
+		}
+		client.accountCache = auth.NewRefreshableTokenSource(cfg.initialToken, client.refreshAccountToken, reuseOpts...)
+		client.accountTokens = client.accountCache
+	}
+
+	if cfg.eosTokenSource != nil {
+		client.eosTokens = cfg.eosTokenSource
+	} else {
+		client.eosCache = auth.NewRefreshableTokenSource(nil, client.refreshEOSToken)
+		client.eosTokens = client.eosCache
+	}
+
+	if cfg.eosConnectTokenSource != nil {
+		client.eosConnectTokens = cfg.eosConnectTokenSource
+	} else {
+		client.eosConnectCache = auth.NewRefreshableTokenSource(nil, client.refreshEOSConnectToken)
+		client.eosConnectTokens = client.eosConnectCache
+	}
+
+	baseHTTPClient := cfg.httpClient
+	mainHTTPClient := auth.WrapHTTPClient(baseHTTPClient, client.accountTokens, client.Header, &client.headerMu)
+	eosHTTPClient := auth.WrapHTTPClient(baseHTTPClient, client.eosTokens, client.Header, &client.headerMu)
+	eosConnectHTTPClient := auth.WrapHTTPClient(baseHTTPClient, client.eosConnectTokens, client.Header, &client.headerMu)
+	cfg.httpClient = mainHTTPClient
 
 	client.Services = &ClientServices{
 		Account:     account.New(mainHTTPClient),
@@ -199,41 +143,134 @@ func NewClient(opts ...Option) *Client {
 	return client
 }
 
-func (c *Client) AuthClient() *account.AuthClient {
+func (c *Client) setAccountID(accountID string) {
+	if accountID == "" {
+		return
+	}
+	c.mu.Lock()
+	c.Me.id = accountID
+	c.mu.Unlock()
+}
+
+func (c *Client) refreshAccountToken(ctx context.Context, prev *auth.Token) (*auth.Token, error) {
+	var refreshErr error
+	if prev.CanRefresh() {
+		tok, err := c.Services.Account.GetToken(
+			ctx,
+			c.config.authClient,
+			auth.TokenGrantRefreshToken(prev.RefreshToken),
+			auth.TokenTypeEG1,
+		)
+		if err == nil {
+			c.setAccountID(tok.AccountID)
+			return tok.AuthToken(), nil
+		}
+		refreshErr = err
+	}
+
+	if c.config.tokenGrant == nil {
+		if refreshErr != nil {
+			return nil, refreshErr
+		}
+		return nil, errors.New("not authenticated: no token grant or refresh token available")
+	}
+
+	if refreshErr != nil && !auth.IsRepeatableGrant(c.config.tokenGrant) {
+		return nil, refreshErr
+	}
+
+	tok, err := c.Services.Account.GetToken(
+		ctx,
+		c.config.authClient,
+		c.config.tokenGrant,
+		auth.TokenTypeEG1,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	c.setAccountID(tok.AccountID)
+	return tok.AuthToken(), nil
+}
+
+func (c *Client) refreshEOSToken(ctx context.Context, prev *auth.Token) (*auth.Token, error) {
+	if prev.CanRefresh() {
+		tok, err := c.Services.EOS.GetToken(
+			ctx,
+			c.config.authClient,
+			auth.TokenGrantRefreshToken(prev.RefreshToken),
+		)
+		if err == nil {
+			return tok.AuthToken(), nil
+		}
+	}
+
+	ex, err := c.Services.Account.GetExchangeCode(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("get exchange code for EOS token: %w", err)
+	}
+
+	tok, err := c.Services.EOS.GetToken(
+		ctx,
+		c.config.authClient,
+		auth.TokenGrantExchangeCode(ex.Code),
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	return tok.AuthToken(), nil
+}
+
+func (c *Client) refreshEOSConnectToken(ctx context.Context, _ *auth.Token) (*auth.Token, error) {
+	acctTok, err := c.accountTokens.Token(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("obtain account token for EOS connect: %w", err)
+	}
+
+	tok, err := c.Services.EOS.GetConnectToken(
+		ctx,
+		c.config.authClient,
+		acctTok.AccessToken,
+		c.config.deploymentID,
+		"",
+	)
+	if err != nil {
+		return nil, fmt.Errorf("fetch EOS connect token: %w", err)
+	}
+
+	return tok.AuthToken(), nil
+}
+
+func (c *Client) AuthClient() *auth.AuthClient {
 	return c.config.authClient
 }
 
-func (c *Client) SetEOSToken(token eos.Token) {
-	c.tokenSourceEOS.setToken(&token)
+func (c *Client) Token(ctx context.Context) (*auth.Token, error) {
+	if c.accountTokens == nil {
+		return nil, errors.New("not authenticated: no account token source configured")
+	}
+	return c.accountTokens.Token(ctx)
 }
 
-func (c *Client) SetEOSConnectToken(token eos.ConnectToken) {
-	c.tokenSourceEOSConnect.setToken(&token)
-}
+func (c *Client) Connect(ctx context.Context) error {
+	tok, err := c.Token(ctx)
+	if err != nil {
+		return fmt.Errorf("get token: %w", err)
+	}
 
-func (c *Client) ConnectWithToken(token account.Token) error {
-	tokCopy := token
-	c.tokenSource.setToken(&tokCopy)
-
-	c.mu.Lock()
-	c.CredentialsMap[c.config.authClient.ID] = &tokCopy
-	c.mu.Unlock()
-
-	verifyRes, err := c.Services.Account.VerifyToken(context.Background(), false)
+	verifyRes, err := c.Services.Account.VerifyToken(ctx, false)
 	if err != nil {
 		return fmt.Errorf("verify token: %w", err)
 	}
 
-	accountID := token.AccountID
+	accountID := tok.AccountID
 	if accountID == "" {
 		accountID = verifyRes.AccountID
 	}
+	c.setAccountID(accountID)
 
-	c.mu.Lock()
-	c.Me.id = accountID
-	c.mu.Unlock()
-
-	mcpVersionData, err := c.Services.Fortnite.GetMCPVersion(context.Background())
+	mcpVersionData, err := c.Services.Fortnite.GetMCPVersion(ctx)
 	if err != nil {
 		return fmt.Errorf("fetch mcp version: %w", err)
 	}
@@ -248,75 +285,34 @@ func (c *Client) ConnectWithToken(token account.Token) error {
 	return nil
 }
 
-func (c *Client) Connect() error {
-	if c.config.tokenGrant == nil {
-		return errors.New("token grant is required")
+func (c *Client) Disconnect(ctx context.Context) error {
+	var tok *auth.Token
+	if c.accountCache != nil {
+		tok = c.accountCache.Cached()
+	} else if c.accountTokens != nil {
+		tok, _ = c.accountTokens.Token(ctx)
 	}
 
-	token, err := c.Services.Account.GetToken(
-		context.Background(),
-		c.config.authClient,
-		c.config.tokenGrant,
-		account.TokenTypeEG1,
-	)
-	if err != nil {
-		return fmt.Errorf("get token: %w", err)
+	var killErr error
+	if tok != nil && tok.AccessToken != "" {
+		killErr = c.Services.Account.KillSession(ctx, tok.AccessToken, false)
 	}
 
-	return c.ConnectWithToken(token)
-}
-
-func (c *Client) CurrentCredentials() *account.Token {
-	return c.currentCredentials(context.Background())
-}
-
-func (c *Client) currentCredentials(ctx context.Context) *account.Token {
-	c.mu.RLock()
-	credentials := c.CredentialsMap[c.config.authClient.ID]
-	if credentials == nil {
-		c.mu.RUnlock()
-		return nil
+	if c.accountCache != nil {
+		c.accountCache.Clear()
 	}
-	credCopy := *credentials
-	c.mu.RUnlock()
-
-	if !credCopy.ExpiresAt.IsZero() && time.Until(credCopy.ExpiresAt) > 60*time.Second {
-		return &credCopy
+	if c.eosCache != nil {
+		c.eosCache.Clear()
+	}
+	if c.eosConnectCache != nil {
+		c.eosConnectCache.Clear()
 	}
 
-	if _, err := c.Services.Account.VerifyToken(ctx, false); err == nil {
-		return &credCopy
-	}
-
-	if credCopy.RefreshToken == "" {
-		return &credCopy
-	}
-
-	token, err := c.Services.Account.GetToken(
-		ctx,
-		c.AuthClient(),
-		account.TokenGrantRefreshToken(credCopy.RefreshToken),
-		account.TokenTypeEG1,
-	)
-	if err != nil {
-		return &credCopy
-	}
-
-	tokCopy := token
 	c.mu.Lock()
-	c.CredentialsMap[c.config.authClient.ID] = &tokCopy
-	c.tokenSource.setToken(&tokCopy)
-	if tokCopy.AccountID != "" {
-		c.Me.id = tokCopy.AccountID
-	}
-	onRefresh := c.OnTokenRefresh
+	c.Me.id = ""
 	c.mu.Unlock()
 
-	if onRefresh != nil {
-		onRefresh(tokCopy)
-	}
-
-	return &tokCopy
+	return killErr
 }
 
 func (c *Client) GetMnemonic(mnemonic string, mnemonicType links.MnemonicType, version int) (Mnemonic, error) {
@@ -337,17 +333,31 @@ func (c *Client) ProfileOperation(operation string, profileID string, payload an
 }
 
 func (c *Client) ComposeProfileOperationWithRoute(route fortnite.ProfileRoute, operation string, profileID string, payload string) (*http.Response, error) {
-	creds := c.CurrentCredentials()
-	if creds == nil {
-		return nil, errors.New("not authenticated")
+	tok, err := c.Token(context.Background())
+	if err != nil {
+		return nil, err
 	}
-	return c.Services.Fortnite.ComposeProfileOperationWithRoute(context.Background(), creds.AccountID, route, operation, profileID, payload)
+	accountID := tok.AccountID
+	if accountID == "" {
+		accountID = c.Me.ID()
+	}
+	if accountID == "" {
+		return nil, errors.New("not authenticated: account ID is unavailable")
+	}
+	return c.Services.Fortnite.ComposeProfileOperationWithRoute(context.Background(), accountID, route, operation, profileID, payload)
 }
 
 func (c *Client) ProfileOperationWithRoute(route fortnite.ProfileRoute, operation string, profileID string, payload any) (*http.Response, error) {
-	creds := c.CurrentCredentials()
-	if creds == nil {
-		return nil, errors.New("not authenticated")
+	tok, err := c.Token(context.Background())
+	if err != nil {
+		return nil, err
 	}
-	return c.Services.Fortnite.ProfileOperationWithRoute(context.Background(), creds.AccountID, route, operation, profileID, payload)
+	accountID := tok.AccountID
+	if accountID == "" {
+		accountID = c.Me.ID()
+	}
+	if accountID == "" {
+		return nil, errors.New("not authenticated: account ID is unavailable")
+	}
+	return c.Services.Fortnite.ProfileOperationWithRoute(context.Background(), accountID, route, operation, profileID, payload)
 }

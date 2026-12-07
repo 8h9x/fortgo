@@ -1,6 +1,10 @@
 package eos
 
-import "time"
+import (
+	"time"
+
+	"github.com/8h9x/fortgo/auth"
+)
 
 type Token struct {
 	AccessToken      string    `json:"access_token"`
@@ -14,6 +18,18 @@ type Token struct {
 	RefreshToken     string    `json:"refresh_token,omitempty"`
 	Scope            string    `json:"scope,omitempty"`
 	TokenType        string    `json:"token_type"`
+}
+
+func (t Token) AuthToken() *auth.Token {
+	return &auth.Token{
+		AccessToken:      t.AccessToken,
+		RefreshToken:     t.RefreshToken,
+		ExpiresAt:        t.ExpiresAt,
+		RefreshExpiresAt: t.RefreshExpiresAt,
+		TokenType:        t.TokenType,
+		AccountID:        t.AccountID,
+		ClientID:         t.ClientID,
+	}
 }
 
 type ConnectToken struct {
@@ -31,6 +47,14 @@ type ConnectToken struct {
 	ProductUserID        string    `json:"product_user_id"`
 	ProductUserIDCreated bool      `json:"product_user_id_created"`
 	IDToken              string    `json:"id_token"`
+}
+
+func (t ConnectToken) AuthToken() *auth.Token {
+	return &auth.Token{
+		AccessToken: t.AccessToken,
+		ExpiresAt:   t.ExpiresAt,
+		TokenType:   t.TokenType,
+	}
 }
 
 type ExchangeResponse struct {

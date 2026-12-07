@@ -12,7 +12,7 @@ import (
 	"log"
 
 	"github.com/8h9x/fortgo"
-	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 )
 
 func main() {
@@ -28,18 +28,19 @@ func main() {
 
 	var code string
 
-	fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", account.FortniteNewIOSClient.ID)
+	fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", auth.FortniteNewIOSClient.ID)
 	_, err := fmt.Scan(&code)
 	if err != nil {
 		log.Fatal(err)
 	}
 
+	ctx := context.Background()
 	client := fortgo.NewClient(
-		fortgo.WithAuthClient(account.FortniteNewIOSClient),
-		fortgo.WithTokenGrant(account.TokenGrantAuthorizationCode(code)),
+		fortgo.WithAuthClient(auth.FortniteNewIOSClient),
+		fortgo.WithTokenGrant(auth.TokenGrantAuthorizationCode(code)),
 	)
 
-	err = client.Connect()
+	err = client.Connect(ctx)
 	if err != nil {
 		log.Fatal("Failed to connect to client", err)
 	}
@@ -48,7 +49,7 @@ func main() {
 
 	if *keyType == "rsa" {
 		rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
-		res, err := client.Services.PublicKey.RegisterKeyRSA(context.Background(), &rsaKey.PublicKey)
+		res, err := client.Services.PublicKey.RegisterKeyRSA(ctx, &rsaKey.PublicKey)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -56,7 +57,7 @@ func main() {
 		log.Printf("RSA public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s\n", res.Key, base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(rsaKey)), res.JWT)
 	} else {
 		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
-		res, err := client.Services.PublicKey.RegisterKeyED25519(context.Background(), pub)
+		res, err := client.Services.PublicKey.RegisterKeyED25519(ctx, pub)
 		if err != nil {
 			log.Fatal(err)
 		}

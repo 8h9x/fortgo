@@ -1,4 +1,4 @@
-package account
+package auth
 
 import "net/url"
 
@@ -18,54 +18,64 @@ const (
 	GrantTypeTokenToToken      GrantType = "token_to_token"
 )
 
+type TokenType string
+
+const (
+	TokenTypeDefault TokenType = "*"
+	TokenTypeEG1     TokenType = "eg1"
+	TokenTypeEP1     TokenType = "ep1"
+	TokenTypeEpicID  TokenType = "epic_id"
+	TokenTypeIDToken TokenType = "id_token"
+)
+
 type TokenGrant = url.Values
 
 func TokenGrantAuthorizationCode(code string) TokenGrant {
 	return TokenGrant{
-		"grant_type": {"authorization_code"},
+		"grant_type": {string(GrantTypeAuthorizationCode)},
 		"code":       {code},
 	}
 }
 
 func TokenGrantClientCredentials() TokenGrant {
 	return TokenGrant{
-		"grant_type": {"client_credentials"},
+		"grant_type": {string(GrantTypeClientCredentials)},
 	}
 }
 
 func TokenGrantContinuationToken(continuationToken string) TokenGrant {
 	return TokenGrant{
-		"grant_type":         {"continuation_token"},
+		"grant_type":         {string(GrantTypeContinuationToken)},
 		"continuation_token": {continuationToken},
 	}
 }
 
-func TokenGrantDeviceAuth(accountId, deviceId, secret string) TokenGrant {
+func TokenGrantDeviceAuth(accountID, deviceID, secret string) TokenGrant {
 	return TokenGrant{
-		"grant_type": {"device_auth"},
-		"account_id": {accountId},
-		"device_id":  {deviceId},
+		"grant_type": {string(GrantTypeDeviceAuth)},
+		"account_id": {accountID},
+		"device_id":  {deviceID},
 		"secret":     {secret},
 	}
 }
 
 func TokenGrantDeviceCode(deviceCode string) TokenGrant {
 	return TokenGrant{
-		"grant_type":  {"device_code"},
+		"grant_type":  {string(GrantTypeDeviceCode)},
 		"device_code": {deviceCode},
 	}
 }
 
 func TokenGrantExchangeCode(code string) TokenGrant {
 	return TokenGrant{
-		"grant_type":    {"exchange_code"},
+		"grant_type":    {string(GrantTypeExchangeCode)},
 		"exchange_code": {code},
 	}
 }
 
 func TokenGrantExternalAuth(externalAuthType string, externalAuthToken string) TokenGrant {
 	return TokenGrant{
-		"grant_type":          {"external_auth"},
+		"grant_type":          {string(GrantTypeExternalAuth)},
 		"external_auth_type":  {externalAuthType},
 		"external_auth_token": {externalAuthToken},
 	}
@@ -73,7 +83,7 @@ func TokenGrantExternalAuth(externalAuthType string, externalAuthToken string) T
 
 func TokenGrantOTP(otp, challenge string) TokenGrant {
 	return TokenGrant{
-		"grant_type": {"otp"},
+		"grant_type": {string(GrantTypeOTP)},
 		"otp":        {otp},
 		"challenge":  {challenge},
 	}
@@ -81,7 +91,7 @@ func TokenGrantOTP(otp, challenge string) TokenGrant {
 
 func TokenGrantPassword(username, password string) TokenGrant {
 	return TokenGrant{
-		"grant_type": {"password"},
+		"grant_type": {string(GrantTypePassword)},
 		"username":   {username},
 		"password":   {password},
 	}
@@ -89,14 +99,28 @@ func TokenGrantPassword(username, password string) TokenGrant {
 
 func TokenGrantRefreshToken(refreshToken string) TokenGrant {
 	return TokenGrant{
-		"grant_type":    {"refresh_token"},
+		"grant_type":    {string(GrantTypeRefreshToken)},
 		"refresh_token": {refreshToken},
 	}
 }
 
 func TokenGrantAccessToken(accessToken string) TokenGrant {
 	return TokenGrant{
-		"grant_type":   {"token_to_token"},
+		"grant_type":   {string(GrantTypeTokenToToken)},
 		"access_token": {accessToken},
+	}
+}
+
+// IsRepeatableGrant reports whether grant can be re-exchanged multiple times
+// (e.g. when a refresh token expires or is unavailable).
+func IsRepeatableGrant(grant TokenGrant) bool {
+	if grant == nil {
+		return false
+	}
+	switch GrantType(grant.Get("grant_type")) {
+	case GrantTypeDeviceAuth, GrantTypeClientCredentials:
+		return true
+	default:
+		return false
 	}
 }

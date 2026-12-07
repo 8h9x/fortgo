@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
 )
@@ -62,7 +62,7 @@ func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDe
 	return data, err
 }
 
-func (c *Client) GetToken(ctx context.Context, authClient *account.AuthClient, tokenGrant account.TokenGrant, scope ...string) (Token, error) {
+func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, scope ...string) (Token, error) {
 	v := url.Values{}
 	if tokenGrant != nil {
 		v = tokenGrant.Clone()
@@ -96,7 +96,7 @@ func (c *Client) GetToken(ctx context.Context, authClient *account.AuthClient, t
 	return data, err
 }
 
-func (c *Client) GetConnectToken(ctx context.Context, authClient *account.AuthClient, accessToken string, deploymentID string, nonce string) (ConnectToken, error) {
+func (c *Client) GetConnectToken(ctx context.Context, authClient *auth.AuthClient, accessToken string, deploymentID string, nonce string) (ConnectToken, error) {
 	if nonce == "" {
 		buf := make([]byte, 16)
 		if _, err := rand.Read(buf); err == nil {

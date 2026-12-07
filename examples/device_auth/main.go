@@ -9,40 +9,42 @@ import (
 
 	"github.com/8h9x/fortgo"
 	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/auth"
 )
 
 const deviceAuthFile = "./deviceAuth.json"
 
 func main() {
-	var tokenGrant account.TokenGrant
+	var tokenGrant auth.TokenGrant
 	shouldGenerate := false
 
 	deviceAuth, err := readDeviceAuthData(deviceAuthFile)
 	if err != nil {
 		var code string
 
-		fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", account.FortniteNewIOSClient.ID)
+		fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", auth.FortniteNewIOSClient.ID)
 		_, err := fmt.Scan(&code)
 		if err != nil {
 			log.Fatal("Failed to read auth code input: ", err)
 		}
 
-		tokenGrant = account.TokenGrantAuthorizationCode(code)
+		tokenGrant = auth.TokenGrantAuthorizationCode(code)
 		shouldGenerate = true
 	} else {
-		tokenGrant = account.TokenGrantDeviceAuth(
+		tokenGrant = auth.TokenGrantDeviceAuth(
 			deviceAuth.AccountID,
 			deviceAuth.DeviceID,
 			deviceAuth.Secret,
 		)
 	}
 
+	ctx := context.Background()
 	client := fortgo.NewClient(
-		fortgo.WithAuthClient(account.FortniteNewIOSClient),
+		fortgo.WithAuthClient(auth.FortniteNewIOSClient),
 		fortgo.WithTokenGrant(tokenGrant),
 	)
 
-	err = client.Connect()
+	err = client.Connect(ctx)
 	if err != nil {
 		log.Fatal("Failed to connect to client: ", err)
 	}
@@ -52,7 +54,7 @@ func main() {
 	if shouldGenerate {
 		log.Println("Generating new deviceAuth...")
 
-		deviceAuth, err := client.Services.Account.CreateDeviceAuth(context.Background(), client.CurrentCredentials().AccountID)
+		deviceAuth, err := client.Services.Account.CreateDeviceAuth(ctx, client.Me.ID())
 		if err != nil {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}
@@ -62,7 +64,7 @@ func main() {
 			log.Fatal("Unable to save deviceAuth to file: ", err)
 		}
 
-		log.Println(fmt.Sprintf("New deviceAuth saved to '%s'", deviceAuthFile))
+		log.Printf("New deviceAuth saved to '%s'\n", deviceAuthFile)
 	}
 }
 
