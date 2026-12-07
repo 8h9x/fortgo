@@ -369,7 +369,7 @@ type SetCosmeticLockerSlotsPayloadLoadoutData struct {
 	Category       string                                      `json:"category"`
 	ItemToSlot     string                                      `json:"itemToSlot"`
 	SlotIndex      int                                         `json:"slotIndex"`
-	VariantUpdates []SetCosmeticLockerSlotPayloadVariantUpdate `json:"variantUpdates,omitempty"`
+	VariantUpdates []SetCosmeticLockerSlotPayloadVariantUpdate `json:"variantUpdates"`
 }
 
 type SetForcedIntroPlayedPayload struct {
@@ -392,9 +392,9 @@ type SetHeroCosmeticVariantsPayload struct {
 }
 
 type SetHeroCosmeticVariantsPayloadVariants struct {
-	Channel string `json:"channel"`
-	Active  string `json:"active"`
-	Owned   []any  `json:"owned"` // TODO: proper type
+	Channel string   `json:"channel"`
+	Active  string   `json:"active"`
+	Owned   []string `json:"owned"`
 }
 
 type SetHomebaseBannerPayload struct {

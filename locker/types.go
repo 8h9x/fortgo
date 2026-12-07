@@ -43,7 +43,7 @@ type Loadout struct {
 type ItemCustomization struct {
 	ChannelTag     string `json:"channelTag"`
 	VariantTag     string `json:"variantTag"`
-	AdditionalData string `json:"additionalData,omitempty"`
+	AdditionalData string `json:"additionalData"`
 }
 
 type LoadoutSlot struct {
@@ -53,39 +53,39 @@ type LoadoutSlot struct {
 }
 
 type LoadoutPreset struct {
-	DeploymentID string        `json:"deploymentId"`
-	AccountID    string        `json:"accountId"`
-	LoadoutType  string        `json:"loadoutType"`
-	PresetID     string        `json:"presetId"`
-	PresetIndex  int           `json:"presetIndex"`
-	AthenaItemID string        `json:"athenaItemId"`
-	CreationTime time.Time     `json:"creationTime"`
-	UpdatedTime  time.Time     `json:"updatedTime"`
-	LoadoutSlots []LoadoutSlot `json:"loadoutSlots"`
-	DisplayName  string        `json:"displayName,omitempty"`
+	DeploymentID string                `json:"deploymentId"`
+	AccountID    string                `json:"accountId"`
+	LoadoutType  CosmeticLoadoutSchema `json:"loadoutType"`
+	PresetID     string                `json:"presetId"`
+	PresetIndex  int                   `json:"presetIndex"`
+	AthenaItemID string                `json:"athenaItemId"`
+	CreationTime time.Time             `json:"creationTime"`
+	UpdatedTime  time.Time             `json:"updatedTime"`
+	LoadoutSlots []LoadoutSlot         `json:"loadoutSlots"`
+	DisplayName  string                `json:"displayName,omitempty"`
 }
 
 type ActiveLoadoutGroup struct {
 	DeploymentID string                            `json:"deploymentId"`
 	AccountID    string                            `json:"accountId"`
-	AthenaItemId string                            `json:"athenaItemId"`
+	AthenaItemID string                            `json:"athenaItemId"`
 	CreationTime time.Time                         `json:"creationTime"`
 	UpdatedTime  time.Time                         `json:"updatedTime"`
 	Loadouts     map[CosmeticLoadoutSchema]Loadout `json:"loadouts"`
 	ShuffleType  ShuffleType                       `json:"shuffleType"`
-	Namespace    string                            `json:"namespace"`
+	Namespace    string                            `json:"namespace,omitempty"`
 }
 
 type LoadoutGroupPreset struct {
-	Loadouts             []map[string]Loadout `json:"loadouts"`
-	DisplayName          string               `json:"displayName"`
-	PresetFavoriteStatus PresetFavoriteStatus `json:"presetFavoriteStatus"`
-	DeploymentID         string               `json:"deploymentId"`
-	AccountID            string               `json:"accountId"`
-	PresetID             string               `json:"presetId"`
-	AthenaItemID         string               `json:"athenaItemId"`
-	CreationTime         time.Time            `json:"creationTime"`
-	UpdatedTime          time.Time            `json:"updatedTime"`
+	Loadouts             map[CosmeticLoadoutSchema]Loadout `json:"loadouts"`
+	DisplayName          string                            `json:"displayName"`
+	PresetFavoriteStatus PresetFavoriteStatus              `json:"presetFavoriteStatus"`
+	DeploymentID         string                            `json:"deploymentId"`
+	AccountID            string                            `json:"accountId"`
+	PresetID             string                            `json:"presetId"`
+	AthenaItemID         string                            `json:"athenaItemId"`
+	CreationTime         time.Time                         `json:"creationTime"`
+	UpdatedTime          time.Time                         `json:"updatedTime"`
 }
 
 type LockerItems struct {
@@ -123,7 +123,7 @@ type CosmeticItem struct {
 	UpdatedTime    time.Time                        `json:"updatedTime"`
 	ActiveVariants map[string]CosmeticItemVariant   `json:"activeVariants"`
 	OwnedVariants  map[string][]CosmeticItemVariant `json:"ownedVariants,omitempty"`
-	CreationTime   time.Time                        `json:"creationTime"`
+	CreationTime   time.Time                        `json:"creationTime,omitzero"`
 	LockedIn       bool                             `json:"lockedIn,omitempty"`
 }
 

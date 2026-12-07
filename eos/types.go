@@ -13,7 +13,7 @@ type Token struct {
 	ClientID         string    `json:"client_id"`
 	ExpiresAt        time.Time `json:"expires_at"`
 	ExpiresIn        int       `json:"expires_in"`
-	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
+	RefreshExpiresAt time.Time `json:"refresh_expires_at,omitzero"`
 	RefreshExpiresIn int       `json:"refresh_expires_in,omitempty"`
 	RefreshToken     string    `json:"refresh_token,omitempty"`
 	Scope            string    `json:"scope,omitempty"`
@@ -58,9 +58,10 @@ func (t ConnectToken) AuthToken() *auth.Token {
 }
 
 type ExchangeResponse struct {
-	Code             string `json:"code"`
-	CreatingClientID string `json:"creatingClientId"`
-	ExpiresInSeconds int    `json:"expiresInSeconds"`
+	Code              string `json:"code"`
+	CreatingClientID  string `json:"creatingClientId"`
+	ConsumingClientID string `json:"consumingClientId,omitempty"`
+	ExpiresInSeconds  int    `json:"expiresInSeconds"`
 }
 
 type GetDeviceCodeResponse struct {
@@ -75,7 +76,7 @@ type GetDeviceCodeResponse struct {
 }
 
 type CreateConversationPayload struct {
-	Title   string   `json:"title"`
+	Title   string   `json:"title,omitempty"`
 	Type    string   `json:"type"`
 	Members []string `json:"members"`
 }

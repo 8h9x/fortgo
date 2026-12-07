@@ -55,7 +55,7 @@ type FriendSummaryResponse struct {
 	Friends       []Friend               `json:"friends"`
 	Incoming      []Friend               `json:"incoming"`
 	Outgoing      []Friend               `json:"outgoing"`
-	Suggested     []any                  `json:"suggested"` // possibly Friend
+	Suggested     []SuggestedFriend      `json:"suggested"`
 	Blocklist     []BlockedPlayer        `json:"blocklist"`
 	Settings      FriendsPrivacySettings `json:"settings"`
 	LimitsReached FriendsLimits          `json:"limitsReached"`

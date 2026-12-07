@@ -13,8 +13,10 @@ const (
 type MnemonicType string
 
 const (
-	MnemonicTypeBRPlaylist     MnemonicType = "BR:Playlist"
-	MnemonicTypeCreativeIsland MnemonicType = "Creative:Island"
+	MnemonicTypeBRPlaylist          MnemonicType = "BR:Playlist"
+	MnemonicTypeCreativeIsland      MnemonicType = "Creative:Island"
+	MnemonicTypeModeSet             MnemonicType = "ModeSet"
+	MnemonicTypeValkyrieApplication MnemonicType = "valkyrie:application"
 )
 
 type ImageMap struct {
@@ -51,6 +53,7 @@ type MnemonicMetadataMatchmakingData struct {
 
 type MnemonicMetadata struct {
 	ParentSet           string                          `json:"parent_set"`
+	ParentExperience    string                          `json:"parent_experience,omitempty"`
 	FavoriteOverride    string                          `json:"favorite_override"`
 	PlayHistoryOverride string                          `json:"play_history_override"`
 	AltTitle            LocalizationMap                 `json:"alt_title"`
@@ -64,11 +67,16 @@ type MnemonicMetadata struct {
 }
 
 type RatingBoard struct {
-	Descriptors         []any    `json:"descriptors"`
+	Descriptors         []string `json:"descriptors"`
 	RatingOverridden    bool     `json:"rating_overridden"`
 	Rating              string   `json:"rating"`
 	InitialRating       string   `json:"initial_rating"`
 	InteractiveElements []string `json:"interactive_elements"`
+}
+
+type UnlockCondition struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
 }
 
 type MnemonicMetadataExtended struct {
@@ -82,7 +90,7 @@ type MnemonicMetadataExtended struct {
 	Locale           string `json:"locale"`
 	UnlockConditions struct {
 		AllOf struct {
-			Conditions []any `json:"conditions"`
+			Conditions []UnlockCondition `json:"conditions"`
 		} `json:"allOf"`
 		PartyEligibility string `json:"partyEligibility"`
 	} `json:"unlockConditions"`
@@ -91,13 +99,15 @@ type MnemonicMetadataExtended struct {
 		RatingType string `json:"ratingType"`
 		IsRanked   bool   `json:"isRanked"`
 	} `json:"matchmakingV2"`
-	AltTagline         LocalizationMap `json:"alt_tagline"`
-	MatchmakingPlugins []string        `json:"matchmaking_plugins"`
-	Ratings            struct {
+	AltTagline          LocalizationMap `json:"alt_tagline"`
+	ActivatedPublicDate time.Time       `json:"activated_public_date,omitzero"`
+	MatchmakingPlugins  []string        `json:"matchmaking_plugins"`
+	Ratings             struct {
 		RatingReceivedTime time.Time              `json:"rating_received_time"`
 		Boards             map[string]RatingBoard `json:"boards"`
 	} `json:"ratings"`
 	CcuSourceLinks []string `json:"ccu_source_links"`
+	WebSlug        string   `json:"web_slug,omitempty"`
 	FallbackLinks  struct {
 		Graceful string `json:"graceful"`
 	} `json:"fallback_links"`
@@ -105,33 +115,34 @@ type MnemonicMetadataExtended struct {
 	ExtraImageUrls     []ImageMap        `json:"extra_image_urls"`
 	SquareImageUrls    ImageMap          `json:"square_image_urls"`
 	CorrespondingSets  map[string]string `json:"corresponding_sets"`
+	GenreLabels        []string          `json:"genre_labels,omitempty"`
+	CategoryLabels     []string          `json:"category_labels,omitempty"`
 	DefaultSubLinkCode string            `json:"default_sub_link_code"`
 }
 
 type MnemonicData struct {
-	Namespace        string           `json:"namespace"`
-	AccountID        string           `json:"accountId"`
-	CreatorName      string           `json:"creatorName"`
-	Mnemonic         string           `json:"mnemonic"`
-	LinkType         string           `json:"linkType"`
-	Metadata         MnemonicMetadata `json:"metadata"`
-	Version          int              `json:"version"`
-	Active           bool             `json:"active"`
-	Disabled         bool             `json:"disabled"`
-	Created          time.Time        `json:"created"`
-	Published        time.Time        `json:"published"`
-	Updated          time.Time        `json:"updated"`
-	DescriptionTags  []any            `json:"descriptionTags"`
-	ModerationStatus string           `json:"moderationStatus"`
+	Namespace         string                   `json:"namespace"`
+	AccountID         string                   `json:"accountId"`
+	CreatorName       string                   `json:"creatorName"`
+	Mnemonic          string                   `json:"mnemonic"`
+	LinkType          string                   `json:"linkType"`
+	Metadata          MnemonicMetadataExtended `json:"metadata"`
+	Version           int                      `json:"version"`
+	Active            bool                     `json:"active"`
+	Disabled          bool                     `json:"disabled"`
+	Created           time.Time                `json:"created"`
+	Published         time.Time                `json:"published"`
+	Updated           time.Time                `json:"updated"`
+	DescriptionTags   []string                 `json:"descriptionTags"`
+	ModerationStatus  string                   `json:"moderationStatus"`
+	LastActivatedDate time.Time                `json:"lastActivatedDate,omitzero"`
+	DiscoveryIntent   string                   `json:"discoveryIntent,omitempty"`
+	LinkCategory      string                   `json:"linkCategory,omitempty"`
 }
 
 type MnemonicDataWithActivationHistory struct {
 	MnemonicData
-	Metadata          MnemonicMetadataExtended `json:"metadata"`
-	DiscoveryIntent   string                   `json:"discoveryIntent"`
 	ActivationHistory []ActivationHistoryEntry `json:"activationHistory"`
-	LinkCategory      string                   `json:"linkCategory"`
-	LastActivatedDate time.Time                `json:"lastActivatedDate"`
 }
 
 type GetRelatedMnemonicsResponse struct {

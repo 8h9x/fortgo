@@ -3,6 +3,7 @@ package mcp
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 )
 
 type Profile struct {
@@ -11,9 +12,11 @@ type Profile struct {
 	ProfileChangesBaseRevision int                   `json:"profileChangesBaseRevision"`
 	ProfileChanges             []ProfileChange       `json:"profileChanges"`
 	ProfileCommandRevision     int                   `json:"profileCommandRevision"`
-	CreationTime               string                `json:"creationTime"`
-	ServerTime                 string                `json:"serverTime"`
+	CreationTime               time.Time             `json:"creationTime,omitzero"`
+	ServerTime                 time.Time             `json:"serverTime"`
 	ResponseVersion            int                   `json:"responseVersion"`
+	ProfileLockExpiration      time.Time             `json:"profileLockExpiration,omitzero"`
+	MultiUpdate                []Profile             `json:"multiUpdate,omitempty"`
 	Notifications              []ProfileNotification `json:"notifications,omitempty"`
 }
 
@@ -31,8 +34,8 @@ type ProfileChange struct {
 }
 
 type ProfileChangeProfileEntry struct {
-	Created         string                 `json:"created"`
-	Updated         string                 `json:"updated"`
+	Created         time.Time              `json:"created"`
+	Updated         time.Time              `json:"updated"`
 	RVN             int                    `json:"rvn"`
 	WipeNumber      int                    `json:"wipeNumber"`
 	AccountID       string                 `json:"accountId"`
@@ -116,4 +119,40 @@ func (i *ProfileItem) WriteAttributes(v any) error {
 	return nil
 }
 
-type ProfileNotification map[string]any
+type ProfileNotificationLootItem struct {
+	ItemType    string          `json:"itemType"`
+	ItemGuid    string          `json:"itemGuid"`
+	ItemProfile string          `json:"itemProfile"`
+	Quantity    int             `json:"quantity"`
+	Attributes  json.RawMessage `json:"attributes,omitempty"`
+}
+
+type ProfileNotification struct {
+	Type            string          `json:"type"`
+	Primary         bool            `json:"primary"`
+	ClientRequestID string          `json:"client_request_id,omitempty"`
+	Raw             json.RawMessage `json:"-"`
+}
+
+func (n *ProfileNotification) UnmarshalJSON(data []byte) error {
+	type alias ProfileNotification
+	var aux alias
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	*n = ProfileNotification(aux)
+	n.Raw = append(json.RawMessage(nil), data...)
+	return nil
+}
+
+func (n ProfileNotification) MarshalJSON() ([]byte, error) {
+	if len(n.Raw) > 0 {
+		return n.Raw, nil
+	}
+	type alias ProfileNotification
+	return json.Marshal(alias(n))
+}
+
+func (n *ProfileNotification) Decode(v any) error {
+	return json.Unmarshal(n.Raw, v)
+}

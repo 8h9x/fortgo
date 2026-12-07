@@ -17,12 +17,16 @@ type ExternalAuthType string
 
 const (
 	ExternalAuthTypeApple    ExternalAuthType = "apple"
+	ExternalAuthTypeAutodesk ExternalAuthType = "autodesk"
+	ExternalAuthTypeDisney   ExternalAuthType = "disney"
 	ExternalAuthTypeFacebook ExternalAuthType = "facebook"
 	ExternalAuthTypeGithub   ExternalAuthType = "github"
 	ExternalAuthTypeGoogle   ExternalAuthType = "google"
 	ExternalAuthTypeInternal ExternalAuthType = "internal"
+	ExternalAuthTypeLego     ExternalAuthType = "lego"
 	ExternalAuthTypeNintendo ExternalAuthType = "nintendo"
 	ExternalAuthTypePSN      ExternalAuthType = "psn"
+	ExternalAuthTypeSSO      ExternalAuthType = "sso"
 	ExternalAuthTypeSteam    ExternalAuthType = "steam"
 	ExternalAuthTypeTwitch   ExternalAuthType = "twitch"
 	ExternalAuthTypeUbisoft  ExternalAuthType = "ubisoft"
@@ -44,8 +48,7 @@ type ExternalAuth struct {
 	ExternalDisplayName     string           `json:"externalDisplayName"`
 	Avatar                  string           `json:"avatar"`
 	AuthIDs                 []ExternalAuthID `json:"authIds"`
-	// DateAdded               time.Time `json:"dateAdded"`
-	// RegionInfo              string `json:"regionInfo"`
+	DateAdded               time.Time        `json:"dateAdded,omitzero"`
 }
 
 type ExternalAuthGroup = map[ExternalAuthType]ExternalAuth
@@ -54,6 +57,7 @@ type GetUserResponse struct {
 	ID            string                            `json:"id"`
 	DisplayName   string                            `json:"displayName"`
 	ExternalAuths map[ExternalAuthType]ExternalAuth `json:"externalAuths"`
+	Links         map[string]any                    `json:"links,omitempty"`
 }
 
 type GetUserResponseExtended struct {
@@ -85,22 +89,27 @@ type GetUserResponseExtended struct {
 }
 
 type Token struct {
-	AccessToken      string    `json:"access_token"`
-	ExpiresIn        int64     `json:"expires_in"`
-	ExpiresAt        time.Time `json:"expires_at"`
-	TokenType        string    `json:"token_type"`
-	RefreshToken     string    `json:"refresh_token,omitempty"`
-	RefreshExpires   int64     `json:"refresh_expires,omitempty"`
-	RefreshExpiresAt time.Time `json:"refresh_expires_at"`
-	AccountID        string    `json:"account_id,omitempty"`
-	ClientID         string    `json:"client_id"`
-	InternalClient   bool      `json:"internal_client"`
-	ClientService    string    `json:"client_service"`
-	DisplayName      string    `json:"displayName,omitempty"`
-	App              string    `json:"app,omitempty"`
-	InAppID          string    `json:"in_app_id,omitempty"`
-	ProductID        string    `json:"product_id"`
-	ApplicationID    string    `json:"application_id"`
+	AccessToken            string                          `json:"access_token"`
+	ExpiresIn              int64                           `json:"expires_in"`
+	ExpiresAt              time.Time                       `json:"expires_at"`
+	TokenType              string                          `json:"token_type"`
+	RefreshToken           string                          `json:"refresh_token,omitempty"`
+	RefreshExpires         int64                           `json:"refresh_expires,omitempty"`
+	RefreshExpiresAt       time.Time                       `json:"refresh_expires_at,omitzero"`
+	AccountID              string                          `json:"account_id,omitempty"`
+	ClientID               string                          `json:"client_id"`
+	InternalClient         bool                            `json:"internal_client"`
+	ClientService          string                          `json:"client_service"`
+	Scope                  []string                        `json:"scope,omitempty"`
+	DisplayName            string                          `json:"displayName,omitempty"`
+	App                    string                          `json:"app,omitempty"`
+	InAppID                string                          `json:"in_app_id,omitempty"`
+	DeviceID               string                          `json:"device_id,omitempty"`
+	ProductID              string                          `json:"product_id"`
+	ApplicationID          string                          `json:"application_id"`
+	Perms                  []VerifyTokenResponsePermission `json:"perms,omitempty"`
+	LastPasswordValidation time.Time                       `json:"lastPasswordValidation,omitzero"`
+	ExtAuthID              string                          `json:"ext_auth_id,omitempty"`
 }
 
 func (t Token) AuthToken() *auth.Token {

@@ -1,12 +1,5 @@
 package caldera
 
-type AntiCheatProvider string
-
-const (
-	ProviderEasyAntiCheat    AntiCheatProvider = "EasyAntiCheat"
-	ProviderEasyAntiCheatEOS AntiCheatProvider = "EasyAntiCheatEOS"
-)
-
 type AnticheatProviderResponse struct {
 	Provider     string `json:"provider"`
 	JWT          string `json:"jwt"`
