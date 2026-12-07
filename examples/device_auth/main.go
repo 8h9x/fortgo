@@ -54,7 +54,12 @@ func main() {
 	if shouldGenerate {
 		log.Println("Generating new deviceAuth...")
 
-		deviceAuth, err := client.Services.Account.CreateDeviceAuth(ctx, client.Me.ID())
+		me, err := client.Me(ctx)
+		if err != nil {
+			log.Fatal("Unable to get authenticated user: ", err)
+		}
+
+		deviceAuth, err := client.Services.Account.CreateDeviceAuth(ctx, me.ID)
 		if err != nil {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}

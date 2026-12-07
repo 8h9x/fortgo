@@ -51,9 +51,10 @@ type ClientServices struct {
 }
 
 type Client struct {
-	Me *ClientUser
+	me *ClientUser
 
 	mu       sync.RWMutex
+	meMu     sync.Mutex
 	headerMu sync.RWMutex
 	config   *config
 	Header   http.Header
@@ -88,10 +89,6 @@ func NewClient(opts ...Option) *Client {
 	client := &Client{
 		config: cfg,
 		Header: make(http.Header),
-	}
-
-	client.Me = &ClientUser{
-		client: client,
 	}
 
 	if cfg.tokenSource != nil {
@@ -143,13 +140,53 @@ func NewClient(opts ...Option) *Client {
 	return client
 }
 
-func (c *Client) setAccountID(accountID string) {
-	if accountID == "" {
-		return
+func (c *Client) fetchAndCacheMe(ctx context.Context, accountID string) (*ClientUser, error) {
+	user, err := c.Services.Account.GetUserByID(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+
+	me := &ClientUser{
+		client:                  c,
+		GetUserResponseExtended: user,
 	}
 	c.mu.Lock()
-	c.Me.id = accountID
+	c.me = me
 	c.mu.Unlock()
+	return me, nil
+}
+
+func (c *Client) Me(ctx context.Context) (*ClientUser, error) {
+	c.mu.RLock()
+	me := c.me
+	c.mu.RUnlock()
+	if me != nil {
+		return me, nil
+	}
+
+	c.meMu.Lock()
+	defer c.meMu.Unlock()
+
+	c.mu.RLock()
+	me = c.me
+	c.mu.RUnlock()
+	if me != nil {
+		return me, nil
+	}
+
+	verifyRes, err := c.Services.Account.VerifyToken(ctx, false)
+	if err != nil {
+		return nil, fmt.Errorf("verify token: %w", err)
+	}
+	if verifyRes.AccountID == "" {
+		return nil, errors.New("not authenticated: account ID is unavailable")
+	}
+
+	me, err = c.fetchAndCacheMe(ctx, verifyRes.AccountID)
+	if err != nil {
+		return nil, fmt.Errorf("fetch authenticated user: %w", err)
+	}
+	return me, nil
 }
 
 func (c *Client) refreshAccountToken(ctx context.Context, prev *auth.Token) (*auth.Token, error) {
@@ -162,7 +199,6 @@ func (c *Client) refreshAccountToken(ctx context.Context, prev *auth.Token) (*au
 			auth.TokenTypeEG1,
 		)
 		if err == nil {
-			c.setAccountID(tok.AccountID)
 			return tok.AuthToken(), nil
 		}
 		refreshErr = err
@@ -189,7 +225,6 @@ func (c *Client) refreshAccountToken(ctx context.Context, prev *auth.Token) (*au
 		return nil, err
 	}
 
-	c.setAccountID(tok.AccountID)
 	return tok.AuthToken(), nil
 }
 
@@ -254,8 +289,7 @@ func (c *Client) Token(ctx context.Context) (*auth.Token, error) {
 }
 
 func (c *Client) Connect(ctx context.Context) error {
-	tok, err := c.Token(ctx)
-	if err != nil {
+	if _, err := c.Token(ctx); err != nil {
 		return fmt.Errorf("get token: %w", err)
 	}
 
@@ -264,11 +298,18 @@ func (c *Client) Connect(ctx context.Context) error {
 		return fmt.Errorf("verify token: %w", err)
 	}
 
-	accountID := tok.AccountID
-	if accountID == "" {
-		accountID = verifyRes.AccountID
+	c.meMu.Lock()
+	if verifyRes.AccountID != "" {
+		_, err = c.fetchAndCacheMe(ctx, verifyRes.AccountID)
+	} else {
+		c.mu.Lock()
+		c.me = nil
+		c.mu.Unlock()
 	}
-	c.setAccountID(accountID)
+	c.meMu.Unlock()
+	if err != nil {
+		return fmt.Errorf("fetch authenticated user: %w", err)
+	}
 
 	mcpVersionData, err := c.Services.Fortnite.GetMCPVersion(ctx)
 	if err != nil {
@@ -309,7 +350,7 @@ func (c *Client) Disconnect(ctx context.Context) error {
 	}
 
 	c.mu.Lock()
-	c.Me.id = ""
+	c.me = nil
 	c.mu.Unlock()
 
 	return killErr
@@ -333,31 +374,17 @@ func (c *Client) ProfileOperation(operation string, profileID string, payload an
 }
 
 func (c *Client) ComposeProfileOperationWithRoute(route fortnite.ProfileRoute, operation string, profileID string, payload string) (*http.Response, error) {
-	tok, err := c.Token(context.Background())
+	me, err := c.Me(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	accountID := tok.AccountID
-	if accountID == "" {
-		accountID = c.Me.ID()
-	}
-	if accountID == "" {
-		return nil, errors.New("not authenticated: account ID is unavailable")
-	}
-	return c.Services.Fortnite.ComposeProfileOperationWithRoute(context.Background(), accountID, route, operation, profileID, payload)
+	return c.Services.Fortnite.ComposeProfileOperationWithRoute(context.Background(), me.ID, route, operation, profileID, payload)
 }
 
 func (c *Client) ProfileOperationWithRoute(route fortnite.ProfileRoute, operation string, profileID string, payload any) (*http.Response, error) {
-	tok, err := c.Token(context.Background())
+	me, err := c.Me(context.Background())
 	if err != nil {
 		return nil, err
 	}
-	accountID := tok.AccountID
-	if accountID == "" {
-		accountID = c.Me.ID()
-	}
-	if accountID == "" {
-		return nil, errors.New("not authenticated: account ID is unavailable")
-	}
-	return c.Services.Fortnite.ProfileOperationWithRoute(context.Background(), accountID, route, operation, profileID, payload)
+	return c.Services.Fortnite.ProfileOperationWithRoute(context.Background(), me.ID, route, operation, profileID, payload)
 }
