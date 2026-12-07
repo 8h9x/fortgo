@@ -1,6 +1,7 @@
 package links
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) CreateUserMnemonic(namespace string, accountID string, payload CreateUserMnemonicPayload) (MnemonicDataWithActivationHistory, error) {
-	req, err := request.NewRequest(
+func (c *Client) CreateUserMnemonic(ctx context.Context, namespace string, accountID string, payload CreateUserMnemonicPayload) (MnemonicDataWithActivationHistory, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/author/%s", url.PathEscape(namespace), url.PathEscape(accountID)),

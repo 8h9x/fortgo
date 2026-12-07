@@ -1,6 +1,7 @@
 package eos
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"net/http"
@@ -12,8 +13,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) GetExchangeCode() (ExchangeResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetExchangeCode(ctx context.Context) (ExchangeResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.EOSServiceAuth,
 		"exchange",
@@ -35,8 +37,9 @@ func (c *Client) GetExchangeCode() (ExchangeResponse, error) {
 	return data, err
 }
 
-func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDeviceCodeResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.EOSServiceAuth,
 		"deviceAuthorization",
@@ -59,7 +62,7 @@ func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, err
 	return data, err
 }
 
-func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.TokenGrant, scope ...string) (Token, error) {
+func (c *Client) GetToken(ctx context.Context, authClient *account.AuthClient, tokenGrant account.TokenGrant, scope ...string) (Token, error) {
 	v := url.Values{}
 	if tokenGrant != nil {
 		v = tokenGrant.Clone()
@@ -68,7 +71,8 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 		v.Set("scope", strings.Join(scope, " "))
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.EOSServiceAuth,
 		"token",
@@ -92,7 +96,7 @@ func (c *Client) GetToken(authClient *account.AuthClient, tokenGrant account.Tok
 	return data, err
 }
 
-func (c *Client) GetConnectToken(authClient *account.AuthClient, accessToken string, deploymentID string, nonce string) (ConnectToken, error) {
+func (c *Client) GetConnectToken(ctx context.Context, authClient *account.AuthClient, accessToken string, deploymentID string, nonce string) (ConnectToken, error) {
 	if nonce == "" {
 		buf := make([]byte, 16)
 		if _, err := rand.Read(buf); err == nil {
@@ -110,7 +114,8 @@ func (c *Client) GetConnectToken(authClient *account.AuthClient, accessToken str
 		"nonce":               {nonce},
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.EOSConnectAuthService,
 		"oauth/token",

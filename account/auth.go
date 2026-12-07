@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) CreateDeviceAuth(accountId string) (DeviceAuth, error) {
-	req, err := request.NewRequest(
+func (c *Client) CreateDeviceAuth(ctx context.Context, accountId string) (DeviceAuth, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s/deviceAuth", url.PathEscape(accountId)),
@@ -32,8 +34,9 @@ func (c *Client) CreateDeviceAuth(accountId string) (DeviceAuth, error) {
 	return data, err
 }
 
-func (c *Client) GetDeviceAuth(accountID, deviceID string) (DeviceAuth, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetDeviceAuth(ctx context.Context, accountID, deviceID string) (DeviceAuth, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s/deviceAuth/%s", url.PathEscape(accountID), url.PathEscape(deviceID)),
@@ -55,8 +58,9 @@ func (c *Client) GetDeviceAuth(accountID, deviceID string) (DeviceAuth, error) {
 	return data, nil
 }
 
-func (c *Client) ListDeviceAuths(accountID string) ([]DeviceAuth, error) {
-	req, err := request.NewRequest(
+func (c *Client) ListDeviceAuths(ctx context.Context, accountID string) ([]DeviceAuth, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s/deviceAuth", url.PathEscape(accountID)),
@@ -78,8 +82,9 @@ func (c *Client) ListDeviceAuths(accountID string) ([]DeviceAuth, error) {
 	return data, nil
 }
 
-func (c *Client) DeleteDeviceAuth(accountID, deviceID string) error {
-	req, err := request.NewRequest(
+func (c *Client) DeleteDeviceAuth(ctx context.Context, accountID, deviceID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s/deviceAuth/%s", url.PathEscape(accountID), url.PathEscape(deviceID)),
@@ -96,19 +101,22 @@ func (c *Client) DeleteDeviceAuth(accountID, deviceID string) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetExchangeCode(cfg *ExchangeCodePayload) (ExchangeResponse, error) {
+func (c *Client) GetExchangeCode(ctx context.Context, cfg *ExchangeCodePayload) (ExchangeResponse, error) {
 	query := url.Values{}
-	if cfg.ConsumingClientID != "" {
-		query.Set("consumingClientId", cfg.ConsumingClientID)
-	}
-	if cfg.CodeChallenge != "" {
-		query.Set("codeChallenge", cfg.CodeChallenge)
-	}
-	if cfg.CodeChallengeMethod != "" {
-		query.Set("codeChallengeMethod", string(cfg.CodeChallengeMethod))
+	if cfg != nil {
+		if cfg.ConsumingClientID != "" {
+			query.Set("consumingClientId", cfg.ConsumingClientID)
+		}
+		if cfg.CodeChallenge != "" {
+			query.Set("codeChallenge", cfg.CodeChallenge)
+		}
+		if cfg.CodeChallengeMethod != "" {
+			query.Set("codeChallengeMethod", string(cfg.CodeChallengeMethod))
+		}
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		"account/api/oauth/exchange",
@@ -131,8 +139,9 @@ func (c *Client) GetExchangeCode(cfg *ExchangeCodePayload) (ExchangeResponse, er
 	return data, err
 }
 
-func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDeviceCodeResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		"account/api/oauth/deviceAuthorization",
@@ -155,8 +164,9 @@ func (c *Client) CreateDeviceCode(clientToken Token) (GetDeviceCodeResponse, err
 	return data, err
 }
 
-func (c *Client) DeleteDeviceCode(userCode string) error {
-	req, err := request.NewRequest(
+func (c *Client) DeleteDeviceCode(ctx context.Context, userCode string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.AccountService,
 		fmt.Sprintf("account/api/oauth/deviceAuthorization/%s", url.PathEscape(userCode)),
@@ -173,7 +183,7 @@ func (c *Client) DeleteDeviceCode(userCode string) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetToken(authClient *AuthClient, tokenGrant TokenGrant, tokenType TokenType) (Token, error) {
+func (c *Client) GetToken(ctx context.Context, authClient *AuthClient, tokenGrant TokenGrant, tokenType TokenType) (Token, error) {
 	v := url.Values{}
 	if tokenGrant != nil {
 		v = tokenGrant.Clone()
@@ -182,7 +192,8 @@ func (c *Client) GetToken(authClient *AuthClient, tokenGrant TokenGrant, tokenTy
 		v.Set("token_type", string(tokenType))
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		"account/api/oauth/token",
@@ -206,14 +217,15 @@ func (c *Client) GetToken(authClient *AuthClient, tokenGrant TokenGrant, tokenTy
 	return data, err
 }
 
-func (c *Client) VerifyToken(includePerms bool) (VerifyTokenResponse, error) {
+func (c *Client) VerifyToken(ctx context.Context, includePerms bool) (VerifyTokenResponse, error) {
 	v := url.Values{}
 
 	if includePerms {
 		v.Set("includePerms", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		"account/api/oauth/verify",
@@ -236,13 +248,14 @@ func (c *Client) VerifyToken(includePerms bool) (VerifyTokenResponse, error) {
 	return data, err
 }
 
-func (c *Client) KillSession(session string, killAllWithSameSource bool) error {
+func (c *Client) KillSession(ctx context.Context, session string, killAllWithSameSource bool) error {
 	query := url.Values{}
 	if killAllWithSameSource {
 		query.Set("killAllWithSameSource", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.AccountService,
 		fmt.Sprintf("account/api/oauth/sessions/kill/%s", url.PathEscape(session)),
@@ -260,13 +273,14 @@ func (c *Client) KillSession(session string, killAllWithSameSource bool) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) KillSessions(killType KillSessionType) error {
+func (c *Client) KillSessions(ctx context.Context, killType KillSessionType) error {
 	query := url.Values{}
 	if killType != "" {
 		query.Set("killType", string(killType))
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.AccountService,
 		"account/api/oauth/sessions/kill",
@@ -284,8 +298,9 @@ func (c *Client) KillSessions(killType KillSessionType) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetContinuationTokenInfo(continuationToken string) (ContinuationTokenInfo, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetContinuationTokenInfo(ctx context.Context, continuationToken string) (ContinuationTokenInfo, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/oauth/continuationToken/%s", url.PathEscape(continuationToken)),
@@ -307,8 +322,9 @@ func (c *Client) GetContinuationTokenInfo(continuationToken string) (Continuatio
 	return data, nil
 }
 
-func (c *Client) GetTokenInfo(token string) (TokenInfoResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetTokenInfo(ctx context.Context, token string) (TokenInfoResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		"account/api/epicid/v1/oauth/tokenInfo",
@@ -332,8 +348,9 @@ func (c *Client) GetTokenInfo(token string) (TokenInfoResponse, error) {
 	return data, nil
 }
 
-func (c *Client) GetPlatformToken(accountID, externalAuthType, clientID, exchangeCode string) (PlatformTokenResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetPlatformToken(ctx context.Context, accountID, externalAuthType, clientID, exchangeCode string) (PlatformTokenResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s/platformToken/%s/%s", url.PathEscape(accountID), url.PathEscape(externalAuthType), url.PathEscape(clientID)),
@@ -356,8 +373,9 @@ func (c *Client) GetPlatformToken(accountID, externalAuthType, clientID, exchang
 	return data, nil
 }
 
-func (c *Client) GetSSODomains() ([]string, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetSSODomains(ctx context.Context) ([]string, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		"account/api/epicdomains/ssodomains",

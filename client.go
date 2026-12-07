@@ -118,12 +118,12 @@ func (s *ClientTokenSourceEOSConnect) Token(ctx context.Context) (string, error)
 		return tok.AccessToken, nil
 	}
 
-	creds := s.client.CurrentCredentials()
+	creds := s.client.currentCredentials(ctx)
 	if creds == nil || creds.AccessToken == "" {
 		return "", errors.New("not authenticated: cannot obtain EOS connect token without account credentials")
 	}
 
-	connectTok, err := s.client.Services.EOS.GetConnectToken(s.client.AuthClient(), creds.AccessToken, s.deploymentID, "")
+	connectTok, err := s.client.Services.EOS.GetConnectToken(ctx, s.client.AuthClient(), creds.AccessToken, s.deploymentID, "")
 	if err != nil {
 		return "", fmt.Errorf("fetch EOS connect token: %w", err)
 	}
@@ -219,7 +219,7 @@ func (c *Client) ConnectWithToken(token account.Token) error {
 	c.CredentialsMap[c.config.authClient.ID] = &tokCopy
 	c.mu.Unlock()
 
-	verifyRes, err := c.Services.Account.VerifyToken(false)
+	verifyRes, err := c.Services.Account.VerifyToken(context.Background(), false)
 	if err != nil {
 		return fmt.Errorf("verify token: %w", err)
 	}
@@ -233,7 +233,7 @@ func (c *Client) ConnectWithToken(token account.Token) error {
 	c.Me.id = accountID
 	c.mu.Unlock()
 
-	mcpVersionData, err := c.Services.Fortnite.GetMCPVersion()
+	mcpVersionData, err := c.Services.Fortnite.GetMCPVersion(context.Background())
 	if err != nil {
 		return fmt.Errorf("fetch mcp version: %w", err)
 	}
@@ -254,6 +254,7 @@ func (c *Client) Connect() error {
 	}
 
 	token, err := c.Services.Account.GetToken(
+		context.Background(),
 		c.config.authClient,
 		c.config.tokenGrant,
 		account.TokenTypeEG1,
@@ -266,6 +267,10 @@ func (c *Client) Connect() error {
 }
 
 func (c *Client) CurrentCredentials() *account.Token {
+	return c.currentCredentials(context.Background())
+}
+
+func (c *Client) currentCredentials(ctx context.Context) *account.Token {
 	c.mu.RLock()
 	credentials := c.CredentialsMap[c.config.authClient.ID]
 	if credentials == nil {
@@ -279,7 +284,7 @@ func (c *Client) CurrentCredentials() *account.Token {
 		return &credCopy
 	}
 
-	if _, err := c.Services.Account.VerifyToken(false); err == nil {
+	if _, err := c.Services.Account.VerifyToken(ctx, false); err == nil {
 		return &credCopy
 	}
 
@@ -288,6 +293,7 @@ func (c *Client) CurrentCredentials() *account.Token {
 	}
 
 	token, err := c.Services.Account.GetToken(
+		ctx,
 		c.AuthClient(),
 		account.TokenGrantRefreshToken(credCopy.RefreshToken),
 		account.TokenTypeEG1,
@@ -314,7 +320,7 @@ func (c *Client) CurrentCredentials() *account.Token {
 }
 
 func (c *Client) GetMnemonic(mnemonic string, mnemonicType links.MnemonicType, version int) (Mnemonic, error) {
-	res, err := c.Services.Link.GetMnemonicInfo("fn", mnemonic, mnemonicType, version)
+	res, err := c.Services.Link.GetMnemonicInfo(context.Background(), "fn", mnemonic, mnemonicType, version)
 	if err != nil {
 		return Mnemonic{}, err
 	}
@@ -335,7 +341,7 @@ func (c *Client) ComposeProfileOperationWithRoute(route fortnite.ProfileRoute, o
 	if creds == nil {
 		return nil, errors.New("not authenticated")
 	}
-	return c.Services.Fortnite.ComposeProfileOperationWithRoute(creds.AccountID, route, operation, profileID, payload)
+	return c.Services.Fortnite.ComposeProfileOperationWithRoute(context.Background(), creds.AccountID, route, operation, profileID, payload)
 }
 
 func (c *Client) ProfileOperationWithRoute(route fortnite.ProfileRoute, operation string, profileID string, payload any) (*http.Response, error) {
@@ -343,5 +349,5 @@ func (c *Client) ProfileOperationWithRoute(route fortnite.ProfileRoute, operatio
 	if creds == nil {
 		return nil, errors.New("not authenticated")
 	}
-	return c.Services.Fortnite.ProfileOperationWithRoute(creds.AccountID, route, operation, profileID, payload)
+	return c.Services.Fortnite.ProfileOperationWithRoute(context.Background(), creds.AccountID, route, operation, profileID, payload)
 }

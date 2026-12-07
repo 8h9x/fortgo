@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -51,7 +52,7 @@ func main() {
 	if shouldGenerate {
 		log.Println("Generating new deviceAuth...")
 
-		deviceAuth, err := client.Services.Account.CreateDeviceAuth(client.CurrentCredentials().AccountID)
+		deviceAuth, err := client.Services.Account.CreateDeviceAuth(context.Background(), client.CurrentCredentials().AccountID)
 		if err != nil {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}

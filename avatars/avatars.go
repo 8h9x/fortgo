@@ -1,6 +1,7 @@
 package avatars
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
@@ -10,11 +11,12 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) Get(accountIDs ...string) (GetAvatarsResponse, error) {
+func (c *Client) Get(ctx context.Context, accountIDs ...string) (GetAvatarsResponse, error) {
 	query := url.Values{}
 	query.Set("accountIds", strings.Join(accountIDs, ","))
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AvatarService,
 		"v1/avatar/fortnite/ids",
@@ -37,8 +39,8 @@ func (c *Client) Get(accountIDs ...string) (GetAvatarsResponse, error) {
 	return data, err
 }
 
-func (c *Client) GetOne(accountID string) (AccountAvatarData, error) {
-	res, err := c.Get(accountID)
+func (c *Client) GetOne(ctx context.Context, accountID string) (AccountAvatarData, error) {
+	res, err := c.Get(ctx, accountID)
 	if err != nil {
 		return AccountAvatarData{}, err
 	}

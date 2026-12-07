@@ -1,6 +1,7 @@
 package eos
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,13 +10,14 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) CreateConversation(title string, conversationType string, members []string, createIfExists bool) (Conversation, error) {
+func (c *Client) CreateConversation(ctx context.Context, title string, conversationType string, members []string, createIfExists bool) (Conversation, error) {
 	query := url.Values{}
 	if createIfExists {
 		query.Add("createIfExists", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.EOSService,
 		"chat/v1/public/_/conversations",
@@ -43,8 +45,9 @@ func (c *Client) CreateConversation(title string, conversationType string, membe
 	return data, err
 }
 
-func (c *Client) GetConversationSummary(accountID string) (ConversationSummary, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetConversationSummary(ctx context.Context, accountID string) (ConversationSummary, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.EOSService,
 		fmt.Sprintf("chat/v1/public/_/users/%s/summary", url.PathEscape(accountID)),

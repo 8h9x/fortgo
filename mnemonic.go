@@ -1,6 +1,10 @@
 package fortgo
 
-import "github.com/8h9x/fortgo/links"
+import (
+	"context"
+
+	"github.com/8h9x/fortgo/links"
+)
 
 type Mnemonic struct {
 	client *Client
@@ -12,5 +16,5 @@ func (m *Mnemonic) GetRelated() (links.GetRelatedMnemonicsResponse, error) {
 	if ns == "" {
 		ns = links.NamespaceFortnite
 	}
-	return m.client.Services.Link.GetRelatedMnemonics(ns, m.Mnemonic, m.Version)
+	return m.client.Services.Link.GetRelatedMnemonics(context.Background(), ns, m.Mnemonic, m.Version)
 }

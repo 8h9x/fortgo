@@ -1,6 +1,7 @@
 package fortnite
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) GetSystemCloudstorageConfig() (CloudstorageConfig, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetSystemCloudstorageConfig(ctx context.Context) (CloudstorageConfig, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/system/config",
@@ -32,8 +34,9 @@ func (c *Client) GetSystemCloudstorageConfig() (CloudstorageConfig, error) {
 	return data, err
 }
 
-func (c *Client) GetUserCloudstorageConfig() (CloudstorageConfig, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetUserCloudstorageConfig(ctx context.Context) (CloudstorageConfig, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/user/config",
@@ -55,8 +58,9 @@ func (c *Client) GetUserCloudstorageConfig() (CloudstorageConfig, error) {
 	return data, err
 }
 
-func (c *Client) ListSystemCloudstorage() ([]CloudstorageFilePointerSystem, error) {
-	req, err := request.NewRequest(
+func (c *Client) ListSystemCloudstorage(ctx context.Context) ([]CloudstorageFilePointerSystem, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/system",
@@ -78,8 +82,9 @@ func (c *Client) ListSystemCloudstorage() ([]CloudstorageFilePointerSystem, erro
 	return data, err
 }
 
-func (c *Client) ListUserCloudstorage(accountID string) ([]CloudstorageFilePointerUser, error) {
-	req, err := request.NewRequest(
+func (c *Client) ListUserCloudstorage(ctx context.Context, accountID string) ([]CloudstorageFilePointerUser, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FortniteMCPService,
 		fmt.Sprintf("fortnite/api/cloudstorage/user/%s", url.PathEscape(accountID)),
@@ -101,13 +106,14 @@ func (c *Client) ListUserCloudstorage(accountID string) ([]CloudstorageFilePoint
 	return data, err
 }
 
-func (c *Client) UpdateUserFilePointer(accountID string, filename string, shouldMigrate bool, payload UpdateUserFilePointerPayload) (CloudstorageFilePointerUser, error) {
+func (c *Client) UpdateUserFilePointer(ctx context.Context, accountID string, filename string, shouldMigrate bool, payload UpdateUserFilePointerPayload) (CloudstorageFilePointerUser, error) {
 	query := url.Values{}
 	if shouldMigrate {
 		query.Set("shouldMigrate", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FortniteMCPService,
 		fmt.Sprintf("fortnite/api/cloudstorage/user/%s/%s/updatePointer", url.PathEscape(accountID), url.PathEscape(filename)),

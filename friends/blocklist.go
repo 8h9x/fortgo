@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) Block(accountID string, targetID string) error {
-	req, err := request.NewRequest(
+func (c *Client) Block(ctx context.Context, accountID string, targetID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
@@ -27,8 +29,9 @@ func (c *Client) Block(accountID string, targetID string) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetBlockedList(accountID string) ([]BlockedPlayer, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetBlockedList(ctx context.Context, accountID string) ([]BlockedPlayer, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist", url.PathEscape(accountID)),
@@ -50,8 +53,9 @@ func (c *Client) GetBlockedList(accountID string) ([]BlockedPlayer, error) {
 	return data, err
 }
 
-func (c *Client) Unblock(accountID string, targetID string) error {
-	req, err := request.NewRequest(
+func (c *Client) Unblock(ctx context.Context, accountID string, targetID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/blocklist/%s", url.PathEscape(accountID), url.PathEscape(targetID)),

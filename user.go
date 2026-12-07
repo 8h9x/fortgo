@@ -1,6 +1,10 @@
 package fortgo
 
-import "github.com/8h9x/fortgo/friends"
+import (
+	"context"
+
+	"github.com/8h9x/fortgo/friends"
+)
 
 type ClientUser struct {
 	client *Client
@@ -16,5 +20,5 @@ func (u *ClientUser) ID() string {
 }
 
 func (u *ClientUser) FetchFriends() ([]friends.Friend, error) {
-	return u.client.Services.Friend.GetFriendsList(u.ID())
+	return u.client.Services.Friend.GetFriendsList(context.Background(), u.ID())
 }

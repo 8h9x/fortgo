@@ -1,6 +1,7 @@
 package fortnite
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -18,8 +19,9 @@ const (
 	ProfileRouteDedicatedServer ProfileRoute = "dedicated_server"
 )
 
-func (c *Client) GetMCPVersion() (MCPVersionResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetMCPVersion(ctx context.Context) (MCPVersionResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FortniteMCPService,
 		"fortnite/api/version",
@@ -41,19 +43,20 @@ func (c *Client) GetMCPVersion() (MCPVersionResponse, error) {
 	return data, err
 }
 
-func (c *Client) ComposeProfileOperation(accountID string, operation string, profileID string, payload string) (*http.Response, error) {
-	return c.ComposeProfileOperationWithRoute(accountID, ProfileRouteClient, operation, profileID, payload)
+func (c *Client) ComposeProfileOperation(ctx context.Context, accountID string, operation string, profileID string, payload string) (*http.Response, error) {
+	return c.ComposeProfileOperationWithRoute(ctx, accountID, ProfileRouteClient, operation, profileID, payload)
 }
 
-func (c *Client) ProfileOperation(accountID string, operation string, profileID string, payload any) (*http.Response, error) {
-	return c.ProfileOperationWithRoute(accountID, ProfileRouteClient, operation, profileID, payload)
+func (c *Client) ProfileOperation(ctx context.Context, accountID string, operation string, profileID string, payload any) (*http.Response, error) {
+	return c.ProfileOperationWithRoute(ctx, accountID, ProfileRouteClient, operation, profileID, payload)
 }
 
-func (c *Client) ComposeProfileOperationWithRoute(accountID string, route ProfileRoute, operation string, profileID string, payload string) (*http.Response, error) {
+func (c *Client) ComposeProfileOperationWithRoute(ctx context.Context, accountID string, route ProfileRoute, operation string, profileID string, payload string) (*http.Response, error) {
 	if route == "" {
 		route = ProfileRouteClient
 	}
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FortniteMCPService,
 		fmt.Sprintf("fortnite/api/game/v2/profile/%s/%s/%s", url.PathEscape(accountID), url.PathEscape(string(route)), url.PathEscape(operation)),
@@ -70,11 +73,11 @@ func (c *Client) ComposeProfileOperationWithRoute(accountID string, route Profil
 	return c.HTTPClient.Do(req)
 }
 
-func (c *Client) ProfileOperationWithRoute(accountID string, route ProfileRoute, operation string, profileID string, payload any) (*http.Response, error) {
+func (c *Client) ProfileOperationWithRoute(ctx context.Context, accountID string, route ProfileRoute, operation string, profileID string, payload any) (*http.Response, error) {
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
 		return nil, err
 	}
 
-	return c.ComposeProfileOperationWithRoute(accountID, route, operation, profileID, string(bodyBytes))
+	return c.ComposeProfileOperationWithRoute(ctx, accountID, route, operation, profileID, string(bodyBytes))
 }

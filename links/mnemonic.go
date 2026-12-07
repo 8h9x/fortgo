@@ -1,6 +1,7 @@
 package links
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,7 +11,7 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](httpClient *http.Client, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (T, error) {
+func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](ctx context.Context, httpClient *http.Client, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (T, error) {
 	includeActivationHistory := false
 
 	var data T
@@ -30,7 +31,8 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 		query.Set("includeActivationHistory", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic/%s", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
@@ -54,23 +56,24 @@ func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](http
 
 // GetMnemonicInfo fetches information about provided mnemonic on the namespace given a matching mnemonicType,
 // set version to '-1' in order to fetch latest
-func (c *Client) GetMnemonicInfo(namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicData, error) {
-	return getMnemonicInfoRaw[MnemonicData](c.HTTPClient, namespace, mnemonic, mnemonicType, version)
+func (c *Client) GetMnemonicInfo(ctx context.Context, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicData, error) {
+	return getMnemonicInfoRaw[MnemonicData](ctx, c.HTTPClient, namespace, mnemonic, mnemonicType, version)
 }
 
 // GetMnemonicInfoWithActivationHistory fetches information with activation history and extended metadata about provided mnemonic on the namespace given a matching mnemonicType,
 // set version to '-1' in order to fetch latest
-func (c *Client) GetMnemonicInfoWithActivationHistory(namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicDataWithActivationHistory, error) {
-	return getMnemonicInfoRaw[MnemonicDataWithActivationHistory](c.HTTPClient, namespace, mnemonic, mnemonicType, version)
+func (c *Client) GetMnemonicInfoWithActivationHistory(ctx context.Context, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicDataWithActivationHistory, error) {
+	return getMnemonicInfoRaw[MnemonicDataWithActivationHistory](ctx, c.HTTPClient, namespace, mnemonic, mnemonicType, version)
 }
 
-func (c *Client) GetRelatedMnemonics(namespace Namespace, mnemonic string, version int) (GetRelatedMnemonicsResponse, error) {
+func (c *Client) GetRelatedMnemonics(ctx context.Context, namespace Namespace, mnemonic string, version int) (GetRelatedMnemonicsResponse, error) {
 	query := url.Values{}
 	if version != -1 {
 		query.Set("v", strconv.Itoa(version))
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic/%s/related", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
@@ -93,13 +96,14 @@ func (c *Client) GetRelatedMnemonics(namespace Namespace, mnemonic string, versi
 	return data, err
 }
 
-func (c *Client) GetMnemonicInfoBulk(namespace Namespace, mnemonics []GetMnemonicInfoBulkPayload, ignoreFailures bool) ([]MnemonicData, error) {
+func (c *Client) GetMnemonicInfoBulk(ctx context.Context, namespace Namespace, mnemonics []GetMnemonicInfoBulkPayload, ignoreFailures bool) ([]MnemonicData, error) {
 	query := url.Values{}
 	if ignoreFailures {
 		query.Set("ignoreFailures", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.LinksService,
 		fmt.Sprintf("links/api/%s/mnemonic", url.PathEscape(string(namespace))),

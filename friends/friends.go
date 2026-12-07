@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,11 +11,12 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) AcceptBulk(accountID string, targetIDs []string) ([]string, error) {
+func (c *Client) AcceptBulk(ctx context.Context, accountID string, targetIDs []string) ([]string, error) {
 	query := url.Values{}
 	query.Set("targetIds", strings.Join(targetIDs, ","))
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/incoming/accept", url.PathEscape(accountID)),
@@ -37,8 +39,9 @@ func (c *Client) AcceptBulk(accountID string, targetIDs []string) ([]string, err
 	return data, err
 }
 
-func (c *Client) AddFriend(accountID string, targetID string, parentalControlsPin string) error {
-	req, err := request.NewRequest(
+func (c *Client) AddFriend(ctx context.Context, accountID string, targetID string, parentalControlsPin string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(targetID)),
@@ -58,8 +61,9 @@ func (c *Client) AddFriend(accountID string, targetID string, parentalControlsPi
 	return request.CheckResponse(res)
 }
 
-func (c *Client) GetFriend(accountID string, friendID string) (Friend, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetFriend(ctx context.Context, accountID string, friendID string) (Friend, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(friendID)),
@@ -81,8 +85,9 @@ func (c *Client) GetFriend(accountID string, friendID string) (Friend, error) {
 	return data, err
 }
 
-func (c *Client) GetFriendsList(accountID string) ([]Friend, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetFriendsList(ctx context.Context, accountID string) ([]Friend, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends", url.PathEscape(accountID)),
@@ -104,8 +109,9 @@ func (c *Client) GetFriendsList(accountID string) ([]Friend, error) {
 	return data, err
 }
 
-func (c *Client) GetMutual(accountID string, friendID string) ([]string, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetMutual(ctx context.Context, accountID string, friendID string) ([]string, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/mutual", url.PathEscape(accountID), url.PathEscape(friendID)),
@@ -127,8 +133,9 @@ func (c *Client) GetMutual(accountID string, friendID string) ([]string, error) 
 	return data, err
 }
 
-func (c *Client) GetSummary(accountID string) (FriendSummaryResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetSummary(ctx context.Context, accountID string) (FriendSummaryResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/summary", url.PathEscape(accountID)),
@@ -150,8 +157,9 @@ func (c *Client) GetSummary(accountID string) (FriendSummaryResponse, error) {
 	return data, err
 }
 
-func (c *Client) GetSuggested(accountID string) ([]SuggestedFriend, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetSuggested(ctx context.Context, accountID string) ([]SuggestedFriend, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/suggested", url.PathEscape(accountID)),
@@ -174,11 +182,12 @@ func (c *Client) GetSuggested(accountID string) ([]SuggestedFriend, error) {
 }
 
 // IDK if there is even any client that has friends:relations:{accountId} READ to get this resp
-func (c *Client) GetRelations(accountID string, friendIDs []string) (Relation, error) {
+func (c *Client) GetRelations(ctx context.Context, accountID string, friendIDs []string) (Relation, error) {
 	query := url.Values{}
 	query.Set("accounts", strings.Join(friendIDs, ","))
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/relations", url.PathEscape(accountID)),
@@ -201,8 +210,9 @@ func (c *Client) GetRelations(accountID string, friendIDs []string) (Relation, e
 	return data, err
 }
 
-func (c *Client) GetRequestsIncoming(accountID string) ([]Friend, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetRequestsIncoming(ctx context.Context, accountID string) ([]Friend, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/incoming", url.PathEscape(accountID)),
@@ -224,8 +234,9 @@ func (c *Client) GetRequestsIncoming(accountID string) ([]Friend, error) {
 	return data, err
 }
 
-func (c *Client) GetRequestsOutgoing(accountID string) ([]Friend, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetRequestsOutgoing(ctx context.Context, accountID string) ([]Friend, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/outgoing", url.PathEscape(accountID)),
@@ -247,8 +258,9 @@ func (c *Client) GetRequestsOutgoing(accountID string) ([]Friend, error) {
 	return data, err
 }
 
-func (c *Client) RemoveAllFriends(accountID string) error {
-	req, err := request.NewRequest(
+func (c *Client) RemoveAllFriends(ctx context.Context, accountID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends", url.PathEscape(accountID)),
@@ -265,8 +277,9 @@ func (c *Client) RemoveAllFriends(accountID string) error {
 	return request.CheckResponse(res)
 }
 
-func (c *Client) RemoveFriend(accountID string, targetID string) error {
-	req, err := request.NewRequest(
+func (c *Client) RemoveFriend(ctx context.Context, accountID string, targetID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s", url.PathEscape(accountID), url.PathEscape(targetID)),

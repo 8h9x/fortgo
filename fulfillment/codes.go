@@ -1,6 +1,7 @@
 package fulfillment
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCodeResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) RedeemCodeForAccount(ctx context.Context, accountID string, code string) (RedeemCodeResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FulfillmentService,
 		fmt.Sprintf("fulfillment/api/public/accounts/%s/codes/%s", url.PathEscape(accountID), url.PathEscape(code)),
@@ -32,8 +34,9 @@ func (c *Client) RedeemCodeForAccount(accountID string, code string) (RedeemCode
 	return data, err
 }
 
-func (c *Client) RedeemCodeForIdentity(identityID string, code string) (RedeemCodeResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) RedeemCodeForIdentity(ctx context.Context, identityID string, code string) (RedeemCodeResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.FulfillmentService,
 		fmt.Sprintf("fulfillment/api/public/identities/%s/codes/%s", url.PathEscape(identityID), url.PathEscape(code)),

@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (ExternalSourcesSettings, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetExternalSettings(ctx context.Context, accountID string, source ExternalSource) (ExternalSourcesSettings, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
@@ -32,8 +34,9 @@ func (c *Client) GetExternalSettings(accountID string, source ExternalSource) (E
 	return data, err
 }
 
-func (c *Client) SetExternalSettings(accountID string, source ExternalSource, doNotShowLinkingProposal bool) (ExternalSourcesSettings, error) {
-	req, err := request.NewRequest(
+func (c *Client) SetExternalSettings(ctx context.Context, accountID string, source ExternalSource, doNotShowLinkingProposal bool) (ExternalSourcesSettings, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPut,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings/externalSources/%s", url.PathEscape(accountID), url.PathEscape(string(source))),
@@ -56,8 +59,9 @@ func (c *Client) SetExternalSettings(accountID string, source ExternalSource, do
 	return data, err
 }
 
-func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetPrivacySettings(ctx context.Context, accountID string) (FriendsPrivacySettings, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),
@@ -79,8 +83,9 @@ func (c *Client) GetPrivacySettings(accountID string) (FriendsPrivacySettings, e
 	return data, err
 }
 
-func (c *Client) SetPrivacySettings(accountID string, acceptInvites PrivacySettingAcceptInvites, mutualPrivacy PrivacySettingMutualPrivacy) (FriendsPrivacySettings, error) {
-	req, err := request.NewRequest(
+func (c *Client) SetPrivacySettings(ctx context.Context, accountID string, acceptInvites PrivacySettingAcceptInvites, mutualPrivacy PrivacySettingMutualPrivacy) (FriendsPrivacySettings, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPatch,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/settings", url.PathEscape(accountID)),

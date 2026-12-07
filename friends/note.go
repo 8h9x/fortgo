@@ -1,6 +1,7 @@
 package friends
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) EditNote(accountID string, friendID string, note string) error {
-	req, err := request.NewRequest(
+func (c *Client) EditNote(ctx context.Context, accountID string, friendID string, note string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPut,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/note", url.PathEscape(accountID), url.PathEscape(friendID)),
@@ -28,8 +30,9 @@ func (c *Client) EditNote(accountID string, friendID string, note string) error 
 	return request.CheckResponse(res)
 }
 
-func (c *Client) RemoveNote(accountID string, friendID string) error {
-	req, err := request.NewRequest(
+func (c *Client) RemoveNote(ctx context.Context, accountID string, friendID string) error {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodDelete,
 		consts.FriendsService,
 		fmt.Sprintf("friends/api/v1/%s/friends/%s/note", url.PathEscape(accountID), url.PathEscape(friendID)),

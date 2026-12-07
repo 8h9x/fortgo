@@ -1,6 +1,7 @@
 package usersearch
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,12 +10,13 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) Search(accountID string, platform Platform, term string) (SearchUsersResponse, error) {
+func (c *Client) Search(ctx context.Context, accountID string, platform Platform, term string) (SearchUsersResponse, error) {
 	query := url.Values{}
 	query.Set("platform", string(platform))
 	query.Set("prefix", term)
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.UserSearchService,
 		fmt.Sprintf("api/v1/search/%s", url.PathEscape(accountID)),

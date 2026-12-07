@@ -19,6 +19,7 @@ func main() {
 	client := fortgo.NewClient()
 
 	clientToken, err := client.Services.Account.GetToken(
+		context.Background(),
 		account.FortnitePS4USClient,
 		account.TokenGrantClientCredentials(),
 		account.TokenTypeDefault,
@@ -27,7 +28,7 @@ func main() {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
 
-	deviceAuthorization, err := client.Services.Account.CreateDeviceCode(clientToken)
+	deviceAuthorization, err := client.Services.Account.CreateDeviceCode(context.Background(), clientToken)
 	if err != nil {
 		log.Fatal("Unable to generate client credentials: ", err)
 	}
@@ -62,6 +63,7 @@ func waitForConfirmAndGetToken(client *fortgo.Client, deviceCode string, interva
 			return account.Token{}, ctx.Err()
 		case <-ticker.C:
 			token, err := client.Services.Account.GetToken(
+				ctx,
 				client.AuthClient(),
 				account.TokenGrantDeviceCode(deviceCode),
 				account.TokenTypeEG1,

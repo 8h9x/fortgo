@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) GetPublicKey(thumbprint string) (GetPublicKeyResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetPublicKey(ctx context.Context, thumbprint string) (GetPublicKeyResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/publickeys/%s", url.PathEscape(thumbprint)),
@@ -33,8 +35,9 @@ func (c *Client) GetPublicKey(thumbprint string) (GetPublicKeyResponse, error) {
 	return data, err
 }
 
-func (c *Client) GetEpicIDPublicKeys() (JWKSResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetEpicIDPublicKeys(ctx context.Context) (JWKSResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.EOSServiceAuth,
 		".well-known/jwks.json",

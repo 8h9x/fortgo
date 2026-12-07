@@ -1,6 +1,7 @@
 package account
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,8 +10,9 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) GetUserByID(accountID string) (GetUserResponseExtended, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetUserByID(ctx context.Context, accountID string) (GetUserResponseExtended, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/%s", url.PathEscape(accountID)),
@@ -32,13 +34,14 @@ func (c *Client) GetUserByID(accountID string) (GetUserResponseExtended, error) 
 	return data, err
 }
 
-func (c *Client) GetUsersByIDBulk(accountIDs []string) ([]GetUserResponse, error) {
+func (c *Client) GetUsersByIDBulk(ctx context.Context, accountIDs []string) ([]GetUserResponse, error) {
 	query := url.Values{}
 	for _, accountID := range accountIDs {
 		query.Add("accountId", accountID)
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		"account/api/public/account",
@@ -61,8 +64,9 @@ func (c *Client) GetUsersByIDBulk(accountIDs []string) ([]GetUserResponse, error
 	return data, err
 }
 
-func (c *Client) GetUserByDisplayName(displayName string) (GetUserResponse, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetUserByDisplayName(ctx context.Context, displayName string) (GetUserResponse, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/displayName/%s", url.PathEscape(displayName)),
@@ -84,14 +88,15 @@ func (c *Client) GetUserByDisplayName(displayName string) (GetUserResponse, erro
 	return data, err
 }
 
-func (c *Client) GetUserByExternalDisplayName(externalAuthType ExternalAuthType, displayName string, caseInsensitive bool) ([]GetUserResponse, error) {
+func (c *Client) GetUserByExternalDisplayName(ctx context.Context, externalAuthType ExternalAuthType, displayName string, caseInsensitive bool) ([]GetUserResponse, error) {
 	v := url.Values{}
 
 	if caseInsensitive {
 		v.Set("caseInsensitive", "true")
 	}
 
-	req, err := request.NewRequest(
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodGet,
 		consts.AccountService,
 		fmt.Sprintf("account/api/public/account/lookup/externalAuth/%s/displayName/%s", url.PathEscape(string(externalAuthType)), url.PathEscape(displayName)),
@@ -114,8 +119,9 @@ func (c *Client) GetUserByExternalDisplayName(externalAuthType ExternalAuthType,
 	return data, err
 }
 
-func (c *Client) GetUsersByExternalDisplayNameBulk(externalAuthType ExternalAuthType, displayNames []string) (map[string][]ExternalAuth, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetUsersByExternalDisplayNameBulk(ctx context.Context, externalAuthType ExternalAuthType, displayNames []string) (map[string][]ExternalAuth, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		"account/api/public/account/lookup/externalDisplayName",
@@ -138,8 +144,9 @@ func (c *Client) GetUsersByExternalDisplayNameBulk(externalAuthType ExternalAuth
 	return data, err
 }
 
-func (c *Client) GetUsersByExternalIDBulk(externalAuthType ExternalAuthType, ids []string) (map[string]ExternalAuth, error) {
-	req, err := request.NewRequest(
+func (c *Client) GetUsersByExternalIDBulk(ctx context.Context, externalAuthType ExternalAuthType, ids []string) (map[string]ExternalAuth, error) {
+	req, err := request.NewRequestWithContext(
+		ctx,
 		http.MethodPost,
 		consts.AccountService,
 		"account/api/public/account/lookup/externalId",

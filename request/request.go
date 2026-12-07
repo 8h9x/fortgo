@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-func NewRequest(method, baseURL, pathname string, opts ...Option) (*http.Request, error) {
+func NewRequestWithContext(ctx context.Context, method, baseURL, pathname string, opts ...Option) (*http.Request, error) {
 	if baseURL == "" {
 		return nil, errors.New("base url is required")
 	}
@@ -32,8 +32,7 @@ func NewRequest(method, baseURL, pathname string, opts ...Option) (*http.Request
 		reqURL.RawQuery = cfg.query.Encode()
 	}
 
-	ctx := context.Background()
-	if cfg.noAuth {
+	if cfg.noAuth && ctx != nil {
 		ctx = context.WithValue(ctx, noAuthContextKey{}, true)
 	}
 
