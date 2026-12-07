@@ -77,7 +77,7 @@ func waitForConfirmAndGetToken(authSvc *account.Client, authClient *auth.AuthCli
 			)
 			if err != nil {
 				var apiErr *request.EpicGamesRestError
-				if errors.As(err, &apiErr) && apiErr.ErrorCode == consts.ErrorAuthorizationPending {
+				if errors.As(err, &apiErr) && apiErr.ErrorCode == consts.ErrorAccountOauthAuthorizationPending {
 					log.Println(err)
 					continue
 				}
