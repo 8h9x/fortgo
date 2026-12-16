@@ -1,6 +1,7 @@
 package fortnite
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 )
@@ -73,12 +74,12 @@ type BulkUpdateCollectionsPayload struct {
 
 type CancelOrResumeSubscriptionPayload struct {
 	AppStore             string `json:"appStore"`
-	UniqueSubscriptionId string `json:"uniqueSubscriptionId"`
+	UniqueSubscriptionID string `json:"uniqueSubscriptionId"`
 	WillAutoRenew        bool   `json:"willAutoRenew"`
 }
 
 type ChallengeBundleLevelUpPayload struct {
-	BundleIdToLevel string `json:"bundleIdToLevel"`
+	BundleIDToLevel string `json:"bundleIdToLevel"`
 }
 
 type ClaimCollectedResourcesPayload struct {
@@ -111,7 +112,7 @@ type ClaimQuestRewardPayload struct {
 
 type ClaimSubscriptionRewardsPayload struct {
 	AppStore             string `json:"appStore"`
-	UniqueSubscriptionId string `json:"uniqueSubscriptionId"`
+	UniqueSubscriptionID string `json:"uniqueSubscriptionId"`
 	ReceiptInfo          string `json:"receiptInfo"`
 }
 
@@ -125,7 +126,7 @@ type ClientQuestLoginPayload struct {
 
 type CollectExpeditionPayload struct {
 	ExpeditionTemplate string `json:"expeditionTemplate"`
-	ExpeditionId       string `json:"expeditionId"`
+	ExpeditionID       string `json:"expeditionId"`
 }
 
 type CompletePlayerSurveyPayload struct {
@@ -202,7 +203,7 @@ type GiftCatalogEntryPayload struct {
 	CurrencySubType    string   `json:"currencySubType"`
 	ExpectedTotalPrice int      `json:"expectedTotalPrice"`
 	GameContext        string   `json:"gameContext"`
-	ReceiverAccountIds []string `json:"receiverAccountIds"`
+	ReceiverAccountIDs []string `json:"receiverAccountIds"`
 	GiftWrapTemplateID string   `json:"giftWrapTemplateId"`
 	PersonalMessage    string   `json:"personalMessage"`
 }
@@ -468,7 +469,7 @@ type StorageTransferPayloadTransferOperations struct {
 	ItemID        string `json:"itemId"`
 	Quantity      int    `json:"quantity"`
 	ToStorage     bool   `json:"toStorage"`
-	NewItemIdHint string `json:"newItemIdHint"`
+	NewItemIDHint string `json:"newItemIdHint"`
 }
 
 type ToggleQuestActiveStatePayload struct {
@@ -621,13 +622,18 @@ func (p PutModularCosmeticLoadoutPayload) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements [json.Unmarshaler].
 func (p *PutModularCosmeticLoadoutPayload) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
 	var encoded encodedLoadoutPayload
 	if err := json.Unmarshal(data, &encoded); err != nil {
 		return err
 	}
 	decoded := PutModularCosmeticLoadoutPayload{LoadoutType: encoded.LoadoutType, PresetID: encoded.PresetID}
-	if err := json.Unmarshal([]byte(encoded.LoadoutData), &decoded.LoadoutData); err != nil {
-		return fmt.Errorf("decode loadoutData: %w", err)
+	if encoded.LoadoutData != "" {
+		if err := json.Unmarshal([]byte(encoded.LoadoutData), &decoded.LoadoutData); err != nil {
+			return fmt.Errorf("decode loadoutData: %w", err)
+		}
 	}
 	*p = decoded
 	return nil

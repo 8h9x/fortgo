@@ -31,9 +31,9 @@ type LocalizationMap map[string]string
 
 type GetMnemonicInfoBulkPayload struct {
 	Mnemonic string       `json:"mnemonic"`
-	Type     MnemonicType `json:"type"`
-	Filter   bool         `json:"filter"`
-	Version  string       `json:"v"`
+	Type     MnemonicType `json:"type,omitempty"`
+	Filter   bool         `json:"filter,omitempty"`
+	Version  string       `json:"v,omitempty"`
 }
 
 type ActivationHistoryEntry struct {
@@ -91,7 +91,7 @@ type UnlockConditions struct {
 }
 
 type LobbyBackgroundImage struct {
-	Url string `json:"url"`
+	URL string `json:"url"`
 }
 
 type MatchmakingV2 struct {
@@ -113,7 +113,7 @@ type FallbackLinks struct {
 type MnemonicMetadataExtended struct {
 	MnemonicMetadata
 	ExtraVideoVUIDs          []string             `json:"extra_video_vuids"`
-	LobbyBackgroundImageUrls LobbyBackgroundImage `json:"lobby_background_image_urls"`
+	LobbyBackgroundImageURLs LobbyBackgroundImage `json:"lobby_background_image_urls"`
 	BlogCategory             string               `json:"blog_category"`
 	FrontendPlugin           string               `json:"frontend_plugin"`
 	Locale                   string               `json:"locale"`
@@ -124,12 +124,12 @@ type MnemonicMetadataExtended struct {
 	ActivatedPublicDate      time.Time            `json:"activated_public_date,omitzero"`
 	MatchmakingPlugins       []string             `json:"matchmaking_plugins"`
 	Ratings                  Ratings              `json:"ratings"`
-	CcuSourceLinks           []string             `json:"ccu_source_links"`
+	CCUSourceLinks           []string             `json:"ccu_source_links"`
 	WebSlug                  string               `json:"web_slug,omitempty"`
 	FallbackLinks            FallbackLinks        `json:"fallback_links"`
 	Tagline                  string               `json:"tagline"`
-	ExtraImageUrls           []ImageMap           `json:"extra_image_urls"`
-	SquareImageUrls          ImageMap             `json:"square_image_urls"`
+	ExtraImageURLs           []ImageMap           `json:"extra_image_urls"`
+	SquareImageURLs          ImageMap             `json:"square_image_urls"`
 	CorrespondingSets        map[string]string    `json:"corresponding_sets"`
 	GenreLabels              []string             `json:"genre_labels,omitempty"`
 	CategoryLabels           []string             `json:"category_labels,omitempty"`

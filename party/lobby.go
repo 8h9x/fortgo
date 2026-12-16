@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
@@ -34,9 +36,9 @@ func EOSPartyID(lobbyID string) string {
 // BuildID returns the build ID of a lobby, or an empty string if lobbyID is
 // not valid.
 func BuildID(lobbyID string) string {
-	_, rest, _ := strings.Cut(lobbyID, "-")
-	netCL, _, _ := strings.Cut(rest, "-")
-	if netCL == "" {
+	eosID, rest, ok1 := strings.Cut(lobbyID, "-")
+	netCL, suffix, ok2 := strings.Cut(rest, "-")
+	if !ok1 || !ok2 || eosID == "" || netCL == "" || suffix == "" {
 		return ""
 	}
 	return "1:3:" + netCL
@@ -66,18 +68,21 @@ var (
 	defaultPartyMeta []byte
 	//go:embed default_member_meta.json
 	defaultMemberMeta []byte
+
+	parsedDefaultPartyMeta  = sync.OnceValue(func() Meta { return decodeDefaultMeta(defaultPartyMeta) })
+	parsedDefaultMemberMeta = sync.OnceValue(func() Meta { return decodeDefaultMeta(defaultMemberMeta) })
 )
 
 // DefaultPartyMeta returns the metadata of a lobby in which nothing has been
 // changed yet.
 func DefaultPartyMeta() Meta {
-	return decodeDefaultMeta(defaultPartyMeta)
+	return maps.Clone(parsedDefaultPartyMeta())
 }
 
 // DefaultMemberMeta returns the metadata of a member with default cosmetics.
 // Without it, the member is not displayed properly.
 func DefaultMemberMeta(platform consts.Platform) (Meta, error) {
-	meta := decodeDefaultMeta(defaultMemberMeta)
+	meta := maps.Clone(parsedDefaultMemberMeta())
 	err := meta.SetJSON("Default:PlatformData_j", map[string]any{
 		"PlatformData": map[string]any{
 			"platform": map[string]any{
@@ -107,12 +112,13 @@ func decodeDefaultMeta(data []byte) Meta {
 	meta := make(Meta, len(values))
 	for key, value := range values {
 		var s string
-		if json.Unmarshal(value, &s) != nil {
-			var compact bytes.Buffer
-			_ = json.Compact(&compact, value) // was decoded, so it is valid
-			s = compact.String()
+		if len(value) > 0 && value[0] == '"' && json.Unmarshal(value, &s) == nil {
+			meta[key] = s
+			continue
 		}
-		meta[key] = s
+		var compact bytes.Buffer
+		_ = json.Compact(&compact, value) // was decoded, so it is valid
+		meta[key] = compact.String()
 	}
 	return meta
 }

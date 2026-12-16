@@ -2,6 +2,7 @@ package account
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 
@@ -67,6 +68,9 @@ func (c *Client) DeleteDeviceCode(ctx context.Context, userCode string) error {
 
 // GetToken exchanges tokenGrant for a token.
 func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, tokenType auth.TokenType) (Token, error) {
+	if authClient == nil {
+		return Token{}, errors.New("account: auth client is required")
+	}
 	form := url.Values{}
 	if tokenGrant != nil {
 		form = tokenGrant.Clone()

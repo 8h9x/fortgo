@@ -22,6 +22,7 @@ func (s *signerState) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.signer = nil
+	s.expires = time.Time{}
 }
 
 // messageSigner returns the signer of the account. Its key only exists in

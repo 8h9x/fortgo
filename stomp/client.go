@@ -34,7 +34,8 @@ var (
 
 const (
 	// Frames are sent at least this often. The server may ask for fewer.
-	heartbeatInterval = 30 * time.Second
+	heartbeatInterval    = 30 * time.Second
+	maxHeartbeatInterval = time.Hour
 
 	statusInvalidToken = 4019
 )
@@ -83,6 +84,9 @@ func New(cfg Config) *Client {
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
+	}
+	if cfg.OnEvent == nil {
+		cfg.OnEvent = func(events.Event) {}
 	}
 	c := &Client{cfg: cfg, logger: cfg.Logger.With("connection", "stomp")}
 	c.session = &realtime.Session{
@@ -137,12 +141,16 @@ type conn struct {
 	client *Client
 	token  *auth.Token
 	// IDs of the two subscriptions, which the connection IDs are made of.
-	public, private string
-	ready           func() // nil once called
-	seen            recentIDs
+	public, private  string
+	ready            func() // nil once called
+	heartbeatStarted bool
+	seen             recentIDs
 }
 
 func (c *Client) serve(ctx context.Context, ready func()) (err error) {
+	if c.cfg.Tokens == nil {
+		return auth.ErrNotAuthenticated
+	}
 	token, err := c.cfg.Tokens.Token(ctx)
 	if err != nil {
 		return fmt.Errorf("get token: %w", err)
@@ -211,9 +219,12 @@ func (c *Client) serve(ctx context.Context, ready func()) (err error) {
 func (s *conn) handleFrame(f frame) error {
 	switch f.Command {
 	case commandConnected:
-		s.Heartbeat(negotiateHeartbeat(f.Headers["heart-beat"]), func() error {
-			return s.Write(heartbeat)
-		})
+		if !s.heartbeatStarted {
+			s.heartbeatStarted = true
+			s.Heartbeat(negotiateHeartbeat(f.Headers["heart-beat"]), func() error {
+				return s.Write(heartbeat)
+			})
+		}
 		return s.subscribe(f.Headers["session"])
 	case commandMessage:
 		return s.handleMessage(f.Body)
@@ -241,7 +252,11 @@ func (s *conn) fail(err *ServerError) error {
 func negotiateHeartbeat(header string) time.Duration {
 	interval := heartbeatInterval
 	if _, wanted, ok := strings.Cut(header, ","); ok {
-		if ms, err := strconv.Atoi(strings.TrimSpace(wanted)); err == nil {
+		if ms, err := strconv.ParseInt(strings.TrimSpace(wanted), 10, 64); err == nil && ms > 0 {
+			maxMs := maxHeartbeatInterval.Milliseconds()
+			if ms > maxMs {
+				ms = maxMs
+			}
 			interval = max(interval, time.Duration(ms)*time.Millisecond)
 		}
 	}
@@ -319,8 +334,9 @@ func (s *conn) handleConnected(envelope Envelope) error {
 	}
 	s.client.setConnectionIDs(ids)
 	s.client.session.Emit(&Connected{ids})
-	s.ready()
+	ready := s.ready
 	s.ready = nil
+	ready()
 	return nil
 }
 

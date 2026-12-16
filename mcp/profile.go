@@ -51,6 +51,12 @@ type Stats struct {
 	Attributes Attributes `json:"attributes"`
 }
 
+// MarshalJSON implements [json.Marshaler].
+func (s Stats) MarshalJSON() ([]byte, error) {
+	type stats Stats // without this method
+	return marshal(stats(s))
+}
+
 // Item is an entry of a profile's inventory. Items are identified by their key
 // in [Profile.Items].
 type Item struct {
@@ -59,6 +65,12 @@ type Item struct {
 	TemplateID string     `json:"templateId"`
 	Attributes Attributes `json:"attributes"`
 	Quantity   int        `json:"quantity"`
+}
+
+// MarshalJSON implements [json.Marshaler].
+func (i Item) MarshalJSON() ([]byte, error) {
+	type item Item // without this method
+	return marshal(item(i))
 }
 
 // NewItem returns an item whose attributes are encoded by [NewAttributes].
@@ -106,6 +118,9 @@ func (p *Profile) ItemsOfType(itemType string) iter.Seq2[string, Item] {
 // Clone returns a copy of the profile that is not affected by changes applied
 // to p.
 func (p *Profile) Clone() *Profile {
+	if p == nil {
+		return nil
+	}
 	c := *p
 	c.Stats.Attributes = maps.Clone(p.Stats.Attributes)
 	c.Items = maps.Clone(p.Items)

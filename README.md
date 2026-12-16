@@ -2,7 +2,7 @@
 
 Fortgo is in active pre-release development and constant breaking changes between commit versions are to be expected.
 
-A library for making requests to Epic Games APIs--primarily targeting fortnite related endpoints.
+A library for making requests to Epic Games APIs--primarily targeting Fortnite-related endpoints.
 
 Installation: `go get github.com/8h9x/fortgo` (requires Go 1.27)
 
@@ -14,34 +14,34 @@ Installation: `go get github.com/8h9x/fortgo` (requires Go 1.27)
 package main
 
 import (
-    "context"
-    "fmt"
-    "log"
+	"context"
+	"fmt"
+	"log"
 
-    "github.com/8h9x/fortgo"
-    "github.com/8h9x/fortgo/auth"
+	"github.com/8h9x/fortgo"
+	"github.com/8h9x/fortgo/auth"
 )
 
 func main() {
-    var code string
+	var code string
 
-    fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", auth.FortniteNewIOSClient.ID)
-    _, err := fmt.Scan(&code)
-    if err != nil {
-        log.Fatal(err)
-    }
+	fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", auth.FortniteNewIOSClient.ID)
+	_, err := fmt.Scan(&code)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    client := fortgo.NewClient(
-        fortgo.WithAuthClient(auth.FortniteNewIOSClient),
-        fortgo.WithTokenGrant(auth.TokenGrantAuthorizationCode(code)),
-    )
+	client := fortgo.NewClient(
+		fortgo.WithAuthClient(auth.FortniteNewIOSClient),
+		fortgo.WithTokenGrant(auth.TokenGrantAuthorizationCode(code)),
+	)
 
-    err = client.Connect(context.Background())
-    if err != nil {
-        log.Fatal("Failed to connect to client: ", err)
-    }
+	err = client.Connect(context.Background())
+	if err != nil {
+		log.Fatal("Failed to connect to client: ", err)
+	}
 
-    log.Println("Fortgo client connected!")
+	log.Println("Fortgo client connected!")
 }
 ```
 
@@ -55,8 +55,8 @@ The client has methods for what is commonly done on behalf of its account:
 me, err := client.Me(ctx)
 friends, err := me.FetchFriends(ctx)
 
-party, err := client.Party(ctx) // fortgo.ErrNoParty if there is none
-err = party.Invite(ctx, friendID)
+p, err := client.Party(ctx) // fortgo.ErrNoParty if there is none
+err = p.Invite(ctx, friendID)
 
 err = client.SendWhisper(ctx, friendID, "Hello!")
 ```
@@ -92,7 +92,7 @@ quest, err := mcp.NewItem("Quest:daily_kills", 1, fortnite.QuestAttributes{State
 err = fortnite.SetQuestObjectives(quest.Attributes, map[string]int{"kills": 0})
 ```
 
-`mcp.NewNotification`, `mcp.NewItemAttrChanged` and `mcp.NewStatModified` do the same for the other parts of a `mcp.Response`.
+`mcp.NewNotification`, `mcp.NewItemAttrChanged` and `mcp.NewStatModified` do the same for the other parts of an `mcp.Response`.
 
 ### Events
 

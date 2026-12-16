@@ -2,6 +2,7 @@ package fortgo
 
 import (
 	"log/slog"
+	"maps"
 	"net/http"
 
 	"github.com/8h9x/fortgo/auth"
@@ -139,6 +140,7 @@ func WithSTOMP() Option {
 // open. Defaults to being online without an activity. It can be changed later
 // using [Client.SetPresence].
 func WithPresence(update presence.Update) Option {
+	update.Props = maps.Clone(update.Props)
 	return func(cfg *config) {
 		cfg.presence = update
 	}

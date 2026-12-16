@@ -1,3 +1,5 @@
+// Package consts defines Epic Games service URLs, OAuth client credentials,
+// deployments, platforms, and API error codes.
 package consts
 
 // Hosts of the HTTP services.

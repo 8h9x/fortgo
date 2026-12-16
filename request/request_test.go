@@ -52,3 +52,20 @@ func TestErrorResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyOKResponseAndBaseQuery(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("a") != "1" || r.URL.Query().Get("b") != "2" {
+			t.Errorf("query = %s", r.URL.RawQuery)
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	type res struct{ Name string }
+	got, err := Do[res](t.Context(), srv.Client(), http.MethodGet, srv.URL+"?a=1", "",
+		nil, WithQueryParameters(map[string][]string{"b": {"2"}}))
+	if err != nil || got != (res{}) {
+		t.Errorf("got = %+v, err = %v", got, err)
+	}
+}

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,12 +53,17 @@ type Update struct {
 // Profile returns the full profile, if the update contains it. This is the
 // case unless the operation was sent with the profile's current revision.
 func (u *Update) Profile() (*Profile, bool) {
-	for _, change := range slices.Backward(u.Changes) {
+	_, profile := u.lastFullProfile()
+	return profile, profile != nil
+}
+
+func (u *Update) lastFullProfile() (int, *Profile) {
+	for i, change := range slices.Backward(u.Changes) {
 		if change.Type == ChangeFullProfileUpdate && change.Profile != nil {
-			return change.Profile, true
+			return i, change.Profile
 		}
 	}
-	return nil, false
+	return -1, nil
 }
 
 // ChangeType is the kind of a [Change]. It determines which fields are set.
@@ -127,9 +133,8 @@ func (p *Profile) Apply(update Update) error {
 
 	next := p
 	changes := update.Changes
-	if full, ok := update.Profile(); ok {
+	if i, full := update.lastFullProfile(); full != nil {
 		// Everything in front of the full profile is already part of it.
-		i := slices.IndexFunc(changes, func(c Change) bool { return c.Profile == full })
 		next, changes = full, changes[i+1:]
 	} else if update.BaseRevision != p.Revision {
 		return fmt.Errorf("%w: have %d, want %d", ErrRevisionMismatch, p.Revision, update.BaseRevision)
@@ -147,13 +152,26 @@ func (p *Profile) Apply(update Update) error {
 	return nil
 }
 
+func rawValueOrNull(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage("null")
+	}
+	return bytes.Clone(raw)
+}
+
 func (p *Profile) applyChange(change Change) error {
 	switch change.Type {
+	case ChangeFullProfileUpdate:
+		if change.Profile == nil {
+			return errors.New("mcp: full profile update without profile")
+		}
+		*p = *change.Profile.Clone()
+		return nil
 	case ChangeStatModified:
 		if p.Stats.Attributes == nil {
 			p.Stats.Attributes = make(Attributes)
 		}
-		p.Stats.Attributes[change.Name] = change.Value
+		p.Stats.Attributes[change.Name] = rawValueOrNull(change.Value)
 		return nil
 	case ChangeItemAdded:
 		if change.Item == nil {
@@ -180,7 +198,7 @@ func (p *Profile) applyChange(change Change) error {
 			if item.Attributes == nil {
 				item.Attributes = make(Attributes)
 			}
-			item.Attributes[change.AttributeName] = change.AttributeValue
+			item.Attributes[change.AttributeName] = rawValueOrNull(change.AttributeValue)
 		}
 		p.Items[change.ItemID] = item
 		return nil

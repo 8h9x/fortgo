@@ -103,17 +103,27 @@ func (s *Session) Close() {
 	<-done
 }
 
+func (s *Session) logger() *slog.Logger {
+	if s.Logger != nil {
+		return s.Logger
+	}
+	return slog.Default()
+}
+
 // Emit queues an event. It never blocks, so that slow listeners do not stop the
 // connection from being read, which would cause it to be lost.
 func (s *Session) Emit(event events.Event) {
 	s.mu.Lock()
 	queue := s.queue
 	s.mu.Unlock()
+	if queue == nil {
+		return
+	}
 
 	select {
 	case queue <- event:
 	default:
-		s.Logger.Error("event discarded because listeners are too slow")
+		s.logger().Error("event discarded because listeners are too slow")
 	}
 }
 
@@ -126,7 +136,9 @@ func (s *Session) dispatch(ctx context.Context, queue <-chan events.Event) {
 			if ctx.Err() != nil {
 				return
 			}
-			s.Dispatch(event)
+			if s.Dispatch != nil {
+				s.Dispatch(event)
+			}
 		}
 	}
 }
@@ -154,7 +166,7 @@ func (s *Session) run(ctx context.Context, opened chan<- error) {
 		wait := delay + rand.N(delay/2)
 		delay = min(delay*2, maxRetryDelay)
 
-		s.Logger.Warn("connection lost, reconnecting", "error", err, "wait", wait)
+		s.logger().Warn("connection lost, reconnecting", "error", err, "wait", wait)
 		select {
 		case <-ctx.Done():
 			return
@@ -169,10 +181,13 @@ func (s *Session) serveOnce(ctx context.Context, onReady func()) (readyAt time.T
 	timeout := time.AfterFunc(readyTimeout, func() { cancel(errReadyTimeout) })
 	defer timeout.Stop()
 
+	var readyOnce sync.Once
 	err = s.Serve(ctx, func() {
-		timeout.Stop()
-		readyAt = time.Now()
-		onReady()
+		readyOnce.Do(func() {
+			timeout.Stop()
+			readyAt = time.Now()
+			onReady()
+		})
 	})
 	if cause := context.Cause(ctx); cause != nil {
 		err = cause

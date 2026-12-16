@@ -15,5 +15,5 @@ type Client struct {
 // New returns a Client that authorizes its requests using httpClient, which
 // must use an epic_id token rather than an EG1 one.
 func New(httpClient *http.Client) *Client {
-	return &Client{httpClient}
+	return &Client{HTTPClient: httpClient}
 }

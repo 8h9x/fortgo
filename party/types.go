@@ -38,14 +38,18 @@ func (m Meta) Decode(key string, v any) error {
 	if !ok {
 		return fmt.Errorf("party: meta %q does not exist", key)
 	}
-	return json.Unmarshal([]byte(value), v)
+	if err := json.Unmarshal([]byte(value), v); err != nil {
+		return fmt.Errorf("party: decode meta %q: %w", key, err)
+	}
+	return nil
 }
 
 // SetJSON encodes v and stores it under key, which should end in _j.
+// Like any map, m must not be nil.
 func (m Meta) SetJSON(key string, v any) error {
 	value, err := json.Marshal(v)
 	if err != nil {
-		return err
+		return fmt.Errorf("party: encode meta %q: %w", key, err)
 	}
 	m[key] = string(value)
 	return nil

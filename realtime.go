@@ -3,6 +3,7 @@ package fortgo
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"sync"
@@ -79,7 +80,7 @@ func (c *Client) RemoveEventListeners(listeners ...events.Listener) {
 
 func (c *Client) dispatch(event events.Event) {
 	if _, ok := event.(*stomp.Connected); ok {
-		go c.republishPresence()
+		go c.republishPresence(c.backgroundContext())
 	}
 	c.handlePartyEvent(event)
 	c.events.Dispatch(event)
@@ -107,6 +108,7 @@ func (s *presenceState) clear() {
 //
 // Properties that identify the game are added unless update contains them.
 func (c *Client) SetPresence(ctx context.Context, update presence.Update) error {
+	update.Props = maps.Clone(update.Props)
 	c.presence.mu.Lock()
 	defer c.presence.mu.Unlock()
 	c.presence.update = &update
@@ -122,13 +124,16 @@ func (c *Client) setPresenceParty(ctx context.Context, p *presenceParty) error {
 	return c.publishPresence(ctx)
 }
 
-func (c *Client) republishPresence() {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+func (c *Client) republishPresence(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	c.presence.mu.Lock()
 	defer c.presence.mu.Unlock()
-	if err := c.publishPresence(ctx); err != nil {
+	if ctx.Err() != nil {
+		return
+	}
+	if err := c.publishPresence(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		c.config.logger.Warn("failed to publish presence", "error", err)
 	}
 }

@@ -39,13 +39,19 @@ func (c *Client) GetUserByExternalDisplayName(ctx context.Context, externalAuthT
 }
 
 func (c *Client) GetUsersByExternalDisplayNameBulk(ctx context.Context, externalAuthType ExternalAuthType, displayNames []string) (map[string][]ExternalAuth, error) {
+	if displayNames == nil {
+		displayNames = []string{}
+	}
 	return request.Do[map[string][]ExternalAuth](ctx, c.HTTPClient, http.MethodPost, consts.AccountService,
 		"account/api/public/account/lookup/externalDisplayName",
-		request.WithJSONBody(getUsersByExternalDisplayNameBulkPayload{externalAuthType, displayNames}))
+		request.WithJSONBody(getUsersByExternalDisplayNameBulkPayload{AuthType: externalAuthType, DisplayNames: displayNames}))
 }
 
 func (c *Client) GetUsersByExternalIDBulk(ctx context.Context, externalAuthType ExternalAuthType, ids []string) (map[string]ExternalAuth, error) {
+	if ids == nil {
+		ids = []string{}
+	}
 	return request.Do[map[string]ExternalAuth](ctx, c.HTTPClient, http.MethodPost, consts.AccountService,
 		"account/api/public/account/lookup/externalId",
-		request.WithJSONBody(getUsersByExternalIDBulkPayload{externalAuthType, ids}))
+		request.WithJSONBody(getUsersByExternalIDBulkPayload{AuthType: externalAuthType, IDs: ids}))
 }

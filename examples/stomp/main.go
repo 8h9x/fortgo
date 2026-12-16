@@ -52,9 +52,13 @@ func main() {
 			return
 		}
 		log.Printf("%s: %s", e.Message.SenderID, content.Text)
-		if err := client.SendWhisper(ctx, e.Message.SenderID, "You said: "+content.Text); err != nil {
-			log.Println("Failed to reply: ", err)
-		}
+		go func() {
+			reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			if err := client.SendWhisper(reqCtx, e.Message.SenderID, "You said: "+content.Text); err != nil {
+				log.Println("Failed to reply: ", err)
+			}
+		}()
 	}))
 
 	if err := client.Connect(ctx); err != nil {

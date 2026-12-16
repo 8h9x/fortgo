@@ -50,6 +50,7 @@ func TestDecodeFrames(t *testing.T) {
 		{name: "content-length out of range", data: "MESSAGE\ncontent-length:99\n\nbody\x00", wantErr: true},
 		{name: "negative content-length", data: "MESSAGE\ncontent-length:-1\n\nbody\x00", wantErr: true},
 		{name: "incomplete", data: "MESSAGE\nid:1", wantErr: true},
+		{name: "missing NUL terminator", data: "MESSAGE\n\nbody", wantErr: true},
 		{name: "malformed header", data: "MESSAGE\nid\n\n\x00", wantErr: true},
 	}
 	for _, tt := range tests {
@@ -67,10 +68,12 @@ func TestDecodeFrames(t *testing.T) {
 
 func TestNegotiateHeartbeat(t *testing.T) {
 	for header, want := range map[string]time.Duration{
-		"":          22500 * time.Millisecond,
-		"0,0":       22500 * time.Millisecond,
-		"0,60000":   45 * time.Second,
-		"malformed": 22500 * time.Millisecond,
+		"":                     22500 * time.Millisecond,
+		"0,0":                  22500 * time.Millisecond,
+		"0,-100":               22500 * time.Millisecond,
+		"0,60000":              45 * time.Second,
+		"0,999999999999999999": 45 * time.Minute,
+		"malformed":            22500 * time.Millisecond,
 	} {
 		if got := negotiateHeartbeat(header); got != want {
 			t.Errorf("negotiateHeartbeat(%q) = %s, want %s", header, got, want)

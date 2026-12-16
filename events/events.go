@@ -5,6 +5,7 @@
 package events
 
 import (
+	"reflect"
 	"slices"
 	"sync"
 )
@@ -40,12 +41,18 @@ type Manager struct {
 	listeners []Listener
 }
 
-// AddListeners registers listeners.
+// AddListeners registers listeners. Nil listeners are ignored.
 func (m *Manager) AddListeners(listeners ...Listener) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	// Clipping makes append copy, as Dispatch may be iterating over the slice.
-	m.listeners = append(slices.Clip(m.listeners), listeners...)
+	next := slices.Clip(m.listeners)
+	for _, l := range listeners {
+		if l != nil {
+			next = append(next, l)
+		}
+	}
+	m.listeners = next
 }
 
 // RemoveListeners removes listeners that were registered before. The same
@@ -54,8 +61,21 @@ func (m *Manager) RemoveListeners(listeners ...Listener) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.listeners = slices.DeleteFunc(slices.Clone(m.listeners), func(l Listener) bool {
-		return slices.Contains(listeners, l)
+		return slices.ContainsFunc(listeners, func(target Listener) bool {
+			return listenersEqual(l, target)
+		})
 	})
+}
+
+func listenersEqual(a, b Listener) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
+	if ta != tb || !ta.Comparable() {
+		return false
+	}
+	return a == b
 }
 
 // Dispatch calls all listeners in the order they were added and returns when

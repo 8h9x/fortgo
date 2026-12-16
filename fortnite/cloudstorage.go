@@ -76,11 +76,13 @@ type UpdateUserFilePointerPayload struct {
 	Length     int    `json:"length"`
 }
 
+// GetSystemCloudstorageConfig returns the configuration of the system cloud storage.
 func (c *Client) GetSystemCloudstorageConfig(ctx context.Context) (CloudstorageConfig, error) {
 	return request.Do[CloudstorageConfig](ctx, c.HTTPClient, http.MethodGet, consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/system/config")
 }
 
+// ListSystemCloudstorage returns the pointers of all system files.
 func (c *Client) ListSystemCloudstorage(ctx context.Context) ([]CloudstorageFilePointerSystem, error) {
 	return request.Do[[]CloudstorageFilePointerSystem](ctx, c.HTTPClient, http.MethodGet, consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/system")
@@ -92,6 +94,7 @@ func (c *Client) GetSystemFile(ctx context.Context, uniqueFilename string) ([]by
 		request.Path("fortnite/api/cloudstorage/system/%s", uniqueFilename))
 }
 
+// GetUserCloudstorageConfig returns the configuration of the user cloud storage.
 func (c *Client) GetUserCloudstorageConfig(ctx context.Context) (CloudstorageConfig, error) {
 	return request.Do[CloudstorageConfig](ctx, c.HTTPClient, http.MethodGet, consts.FortniteMCPService,
 		"fortnite/api/cloudstorage/user/config")
@@ -103,6 +106,7 @@ func (c *Client) GetUserCloudstorageUsage(ctx context.Context, accountID string)
 		request.Path("fortnite/api/cloudstorage/storage/%s/info", accountID))
 }
 
+// ListUserCloudstorage returns the pointers of all files stored for accountID.
 func (c *Client) ListUserCloudstorage(ctx context.Context, accountID string) ([]CloudstorageFilePointerUser, error) {
 	return request.Do[[]CloudstorageFilePointerUser](ctx, c.HTTPClient, http.MethodGet, consts.FortniteMCPService,
 		request.Path("fortnite/api/cloudstorage/user/%s", accountID))
@@ -121,6 +125,7 @@ func (c *Client) PutUserFile(ctx context.Context, accountID, uniqueFilename stri
 		request.WithBody(bytes.NewReader(content), "application/octet-stream"))
 }
 
+// DeleteUserFile removes a user file.
 func (c *Client) DeleteUserFile(ctx context.Context, accountID, uniqueFilename string) error {
 	return request.Exec(ctx, c.HTTPClient, http.MethodDelete, consts.FortniteMCPService,
 		request.Path("fortnite/api/cloudstorage/user/%s/%s", accountID, uniqueFilename))

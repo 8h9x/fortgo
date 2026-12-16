@@ -1,7 +1,6 @@
 package consts
 
-// obtained from: https://egs.jaren.wtf/ (full tracked list by jaren)
-
+// OAuth client credentials obtained from https://egs.jaren.wtf/ (full tracked list by jaren).
 const (
 	FortniteClientID     = "xyza7891343Fr4ZSPkQZ3kaL3I2sX8B5"
 	FortniteClientSecret = "F8BVRyHIqmct8cN9KSPbXsJszpiIZEYEFDiySxc1wuA"

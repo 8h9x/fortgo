@@ -58,6 +58,15 @@ func TestPutModularCosmeticLoadoutPayload(t *testing.T) {
 	if err := json.Unmarshal(data, &decoded); err != nil || !reflect.DeepEqual(decoded, payload) {
 		t.Errorf("decoded = %+v, %v", decoded, err)
 	}
+
+	// Unmarshaling JSON null is a no-op, and empty loadoutData does not fail.
+	if err := json.Unmarshal([]byte("null"), &decoded); err != nil || !reflect.DeepEqual(decoded, payload) {
+		t.Errorf("unmarshal null = %+v, %v", decoded, err)
+	}
+	var empty PutModularCosmeticLoadoutPayload
+	if err := json.Unmarshal([]byte(`{"loadoutType":"CosmeticLoadout:LoadoutSchema_Wraps","presetId":1}`), &empty); err != nil || empty.PresetID != 1 {
+		t.Errorf("unmarshal empty loadoutData = %+v, %v", empty, err)
+	}
 }
 
 func TestUnsetTimestamps(t *testing.T) {

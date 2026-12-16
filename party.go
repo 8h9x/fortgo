@@ -99,7 +99,7 @@ func (p *ClientParty) SetPrivacy(ctx context.Context, privacy party.Privacy) err
 		return fmt.Errorf("update EOS party: %w", err)
 	}
 
-	p.client.updateParty(party.EOSPartyID(p.ID), false)
+	p.client.updatePartyContext(ctx, party.EOSPartyID(p.ID), false)
 	return p.Refresh(ctx)
 }
 

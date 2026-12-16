@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -45,6 +46,9 @@ func NewRequestWithContext(ctx context.Context, method, baseURL, path string, op
 
 	cfg := &requestConfig{header: make(http.Header), query: make(url.Values)}
 	for _, opt := range opts {
+		if opt == nil {
+			continue
+		}
 		if err := opt(cfg); err != nil {
 			return nil, fmt.Errorf("apply request option: %w", err)
 		}
@@ -55,7 +59,11 @@ func NewRequestWithContext(ctx context.Context, method, baseURL, path string, op
 		return nil, fmt.Errorf("invalid base url %q: %w", baseURL, err)
 	}
 	reqURL = reqURL.JoinPath(path)
-	reqURL.RawQuery = cfg.query.Encode()
+	if len(cfg.query) > 0 {
+		query := reqURL.Query()
+		maps.Copy(query, cfg.query)
+		reqURL.RawQuery = query.Encode()
+	}
 
 	if cfg.noAuth {
 		ctx = context.WithValue(ctx, noAuthContextKey{}, true)
@@ -129,7 +137,7 @@ func CheckResponse(resp *http.Response) error {
 	if !isSuccess(resp) {
 		return parseErrorResponse(resp)
 	}
-	_, _ = io.Copy(io.Discard, resp.Body) // allows the connection to be reused
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBody)) // allows the connection to be reused
 	return nil
 }
 
@@ -142,11 +150,16 @@ func DecodeResponse[T any](resp *http.Response, out *T) error {
 		return parseErrorResponse(resp)
 	}
 	if resp.StatusCode == http.StatusNoContent || out == nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBody))
 		return nil
 	}
 	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
 		return fmt.Errorf("decode response: %w", err)
 	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxErrorBody))
 	return nil
 }
 

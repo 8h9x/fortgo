@@ -76,6 +76,9 @@ func New(cfg Config) *Client {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
+	if cfg.OnEvent == nil {
+		cfg.OnEvent = func(events.Event) {}
+	}
 
 	var id [16]byte
 	_, _ = rand.Read(id[:]) // never returns an error
@@ -129,6 +132,9 @@ type conn struct {
 }
 
 func (c *Client) serve(ctx context.Context, ready func()) error {
+	if c.cfg.Tokens == nil {
+		return auth.ErrNotAuthenticated
+	}
 	token, err := c.cfg.Tokens.Token(ctx)
 	if err != nil {
 		return fmt.Errorf("get token: %w", err)

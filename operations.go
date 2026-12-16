@@ -110,7 +110,7 @@ func (c *Client) CancelOrResumeSubscription(ctx context.Context, payload fortnit
 
 // ChallengeBundleLevelUp levels up a challenge bundle.
 func (c *Client) ChallengeBundleLevelUp(ctx context.Context, bundleIDToLevel string) (mcp.Response, error) {
-	return c.ProfileOperation(ctx, "ChallengeBundleLevelUp", fortnite.ProfileAthena, fortnite.ChallengeBundleLevelUpPayload{BundleIdToLevel: bundleIDToLevel})
+	return c.ProfileOperation(ctx, "ChallengeBundleLevelUp", fortnite.ProfileAthena, fortnite.ChallengeBundleLevelUpPayload{BundleIDToLevel: bundleIDToLevel})
 }
 
 // ClaimCollectedResources claims collected resources, such as research points.

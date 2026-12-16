@@ -48,8 +48,13 @@ func Dial(ctx context.Context, cfg DialConfig, tokens auth.TokenSource, accessTo
 	}
 	ws, res, err := websocket.Dial(ctx, cfg.URL, opts)
 	if err != nil {
-		if res != nil && res.StatusCode == http.StatusUnauthorized {
-			auth.Invalidate(tokens, accessToken)
+		if res != nil {
+			if res.StatusCode == http.StatusUnauthorized {
+				auth.Invalidate(tokens, accessToken)
+			}
+			if res.Body != nil {
+				_ = res.Body.Close()
+			}
 		}
 		return nil, err
 	}
@@ -63,7 +68,9 @@ func Dial(ctx context.Context, cfg DialConfig, tokens auth.TokenSource, accessTo
 	closed := make(chan struct{})
 	unregister := context.AfterFunc(ctx, func() {
 		defer close(closed)
-		_ = c.Write(cfg.Goodbye)
+		if len(cfg.Goodbye) > 0 {
+			_ = c.Write(cfg.Goodbye)
+		}
 		_ = ws.Close(websocket.StatusNormalClosure, "")
 	})
 	c.release = func() {
@@ -100,6 +107,9 @@ func (c *Conn) Write(data []byte) error {
 // Heartbeat calls beat at an interval until the connection is closed. If beat
 // fails the connection is dropped and Read returns the error.
 func (c *Conn) Heartbeat(interval time.Duration, beat func() error) {
+	if interval <= 0 {
+		return
+	}
 	go func() {
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()

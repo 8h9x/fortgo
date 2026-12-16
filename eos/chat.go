@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -52,6 +53,9 @@ type ConversationSummary struct {
 // CreateConversation returns the conversation between members, creating it if
 // it does not exist.
 func (c *Client) CreateConversation(ctx context.Context, title, conversationType string, members []string, createIfExists bool) (Conversation, error) {
+	if members == nil {
+		members = []string{}
+	}
 	return request.Do[Conversation](ctx, c.HTTPClient, http.MethodPost, consts.EOSService,
 		"chat/v1/public/_/conversations",
 		request.WithQueryParameters(url.Values{"createIfExists": {strconv.FormatBool(createIfExists)}}),
@@ -136,6 +140,15 @@ type messageMetadata struct {
 }
 
 func (s *MessageSigner) sign(conversationID, text string, recipients []string) (messagePayload, error) {
+	if s == nil {
+		return messagePayload{}, errors.New("eos: message signer is required")
+	}
+	if len(s.Key) != ed25519.PrivateKeySize {
+		return messagePayload{}, fmt.Errorf("eos: invalid Ed25519 private key length %d", len(s.Key))
+	}
+	if recipients == nil {
+		recipients = []string{}
+	}
 	body, err := EncodeMessageContent(MessageContent{
 		MessageID:      uuid.New().String(),
 		SenderID:       s.AccountID,
@@ -154,7 +167,7 @@ func (s *MessageSigner) sign(conversationID, text string, recipients []string) (
 
 	return messagePayload{
 		AllowedRecipients: recipients,
-		Message:           messageBody{body},
+		Message:           messageBody{Body: body},
 		Metadata: messageMetadata{
 			Version:      "2",
 			Certificate:  s.Certificate,

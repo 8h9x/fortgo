@@ -148,7 +148,7 @@ func (c *Client) GetPrivacySettings(ctx context.Context, accountID string) (Priv
 func (c *Client) SetPrivacySettings(ctx context.Context, accountID string, optOutOfPublicLeaderboards bool) (PrivacySettings, error) {
 	return request.Do[PrivacySettings](ctx, c.HTTPClient, http.MethodPost, consts.FortniteMCPService,
 		request.Path("fortnite/api/game/v2/privacy/account/%s", accountID),
-		request.WithJSONBody(PrivacySettings{accountID, optOutOfPublicLeaderboards}))
+		request.WithJSONBody(PrivacySettings{AccountID: accountID, OptOutOfPublicLeaderboards: optOutOfPublicLeaderboards}))
 }
 
 // DiscoveryAccessToken authorizes requests to the discovery service.

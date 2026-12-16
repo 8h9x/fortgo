@@ -96,6 +96,9 @@ type ReuseTokenSource struct {
 // while it is valid and tokens from src from then on.
 func NewReuseTokenSource(initial *Token, src TokenSource, opts ...ReuseOption) *ReuseTokenSource {
 	return NewRefreshableTokenSource(initial, func(ctx context.Context, _ *Token) (*Token, error) {
+		if src == nil {
+			return nil, ErrNotAuthenticated
+		}
 		return src.Token(ctx)
 	}, opts...)
 }
@@ -110,7 +113,9 @@ func NewRefreshableTokenSource(initial *Token, refresh RefreshFunc, opts ...Reus
 		token:       initial.clone(),
 	}
 	for _, opt := range opts {
-		opt(r)
+		if opt != nil {
+			opt(r)
+		}
 	}
 	return r
 }

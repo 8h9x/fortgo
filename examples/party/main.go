@@ -50,14 +50,18 @@ func main() {
 		// Friends have to ask if they can not join by themselves. Requests are
 		// accepted by sending an invite.
 		events.NewListenerFunc(func(e *stomp.PartyJoinRequestCreated) {
-			current, err := client.Party(ctx)
-			if err != nil {
-				log.Println("Failed to get party: ", err)
-				return
-			}
-			if err := current.Invite(ctx, e.RequesterID); err != nil {
-				log.Println("Failed to accept request to join: ", err)
-			}
+			go func() {
+				reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				current, err := client.Party(reqCtx)
+				if err != nil {
+					log.Println("Failed to get party: ", err)
+					return
+				}
+				if err := current.Invite(reqCtx, e.RequesterID); err != nil {
+					log.Println("Failed to accept request to join: ", err)
+				}
+			}()
 		}),
 	)
 

@@ -58,12 +58,18 @@ func (a Attributes) As[T any]() (T, error) {
 	return v, err
 }
 
+// MarshalJSON implements [json.Marshaler].
+func (a Attributes) MarshalJSON() ([]byte, error) {
+	type attributes Attributes // without this method
+	return marshal(attributes(a))
+}
+
 // Get decodes a single attribute into a T. It is the zero value if the
 // attribute does not exist.
 func (a Attributes) Get[T any](name string) (T, error) {
 	var v T
 	raw, ok := a[name]
-	if !ok {
+	if !ok || len(raw) == 0 {
 		return v, nil
 	}
 	if err := unmarshal(raw, &v); err != nil {

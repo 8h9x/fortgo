@@ -90,6 +90,7 @@ func QuestObjectives(attributes mcp.Attributes) (map[string]int, error) {
 
 // SetQuestObjectives sets the progress of each objective of a quest. It is the
 // counterpart of [QuestObjectives]. Objectives that are not listed are kept.
+// Like any map, attributes must not be nil.
 func SetQuestObjectives(attributes mcp.Attributes, objectives map[string]int) error {
 	for objective, progress := range objectives {
 		if err := attributes.Set(questObjectivePrefix+objective, progress); err != nil {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -19,7 +20,7 @@ func main() {
 	shouldGenerate := false
 
 	deviceAuth, err := readDeviceAuthData(deviceAuthFile)
-	if err != nil {
+	if errors.Is(err, os.ErrNotExist) {
 		var code string
 
 		fmt.Printf("Enter an auth code from https://www.epicgames.com/id/api/redirect?clientId=%s&responseType=code:\n", auth.FortniteNewIOSClient.ID)
@@ -30,6 +31,8 @@ func main() {
 
 		tokenGrant = auth.TokenGrantAuthorizationCode(code)
 		shouldGenerate = true
+	} else if err != nil {
+		log.Fatalf("Failed to read %s: %v", deviceAuthFile, err)
 	} else {
 		tokenGrant = auth.TokenGrantDeviceAuth(
 			deviceAuth.AccountID,
@@ -64,7 +67,7 @@ func main() {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}
 
-		err = writeDeviceAuthData(deviceAuth)
+		err = writeDeviceAuthData(deviceAuthFile, deviceAuth)
 		if err != nil {
 			log.Fatal("Unable to save deviceAuth to file: ", err)
 		}
@@ -73,8 +76,8 @@ func main() {
 	}
 }
 
-func readDeviceAuthData(filepath string) (account.DeviceAuth, error) {
-	data, err := os.ReadFile(filepath)
+func readDeviceAuthData(path string) (account.DeviceAuth, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return account.DeviceAuth{}, err
 	}
@@ -88,16 +91,11 @@ func readDeviceAuthData(filepath string) (account.DeviceAuth, error) {
 	return deviceAuth, nil
 }
 
-func writeDeviceAuthData(deviceAuth account.DeviceAuth) error {
+func writeDeviceAuthData(path string, deviceAuth account.DeviceAuth) error {
 	deviceAuthBytes, err := json.Marshal(deviceAuth)
 	if err != nil {
 		return err
 	}
 
-	err = os.WriteFile(deviceAuthFile, deviceAuthBytes, 0600)
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return os.WriteFile(path, deviceAuthBytes, 0600)
 }

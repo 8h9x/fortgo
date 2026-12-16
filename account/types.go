@@ -54,10 +54,10 @@ type ExternalAuth struct {
 type ExternalAuthGroup = map[ExternalAuthType]ExternalAuth
 
 type GetUserResponse struct {
-	ID            string                            `json:"id"`
-	DisplayName   string                            `json:"displayName"`
-	ExternalAuths map[ExternalAuthType]ExternalAuth `json:"externalAuths"`
-	Links         map[string]any                    `json:"links,omitempty"`
+	ID            string            `json:"id"`
+	DisplayName   string            `json:"displayName"`
+	ExternalAuths ExternalAuthGroup `json:"externalAuths"`
+	Links         map[string]any    `json:"links,omitempty"`
 }
 
 type GetUserResponseExtended struct {
@@ -166,7 +166,7 @@ type VerifyTokenResponse struct {
 
 type DeviceAuthMeta struct {
 	DateTime  time.Time `json:"dateTime"`
-	IpAddress string    `json:"ipAddress"`
+	IPAddress string    `json:"ipAddress"`
 	Location  string    `json:"location"`
 }
 

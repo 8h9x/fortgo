@@ -18,5 +18,12 @@ type Client struct {
 // New returns a Client that authorizes its requests using httpClient.
 // deploymentID defaults to [consts.DeploymentIDLiveFN].
 func New(httpClient *http.Client, deploymentID string) *Client {
-	return &Client{httpClient, cmp.Or(deploymentID, consts.DeploymentIDLiveFN)}
+	return &Client{
+		HTTPClient:   httpClient,
+		DeploymentID: cmp.Or(deploymentID, consts.DeploymentIDLiveFN),
+	}
+}
+
+func (c *Client) deploymentID() string {
+	return cmp.Or(c.DeploymentID, consts.DeploymentIDLiveFN)
 }

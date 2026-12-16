@@ -87,6 +87,10 @@ type Client struct {
 	presence presenceState
 	party    partyState
 	signer   signerState
+
+	bgMu     sync.Mutex
+	bgCtx    context.Context
+	bgCancel context.CancelFunc
 }
 
 // NewClient returns a Client. At least one of [WithTokenGrant], [WithToken] and
@@ -94,7 +98,9 @@ type Client struct {
 func NewClient(opts ...Option) *Client {
 	cfg := &config{presence: presence.Update{Status: presence.StatusOnline}}
 	for _, opt := range opts {
-		opt(cfg)
+		if opt != nil {
+			opt(cfg)
+		}
 	}
 	cfg.authClient = cmp.Or(cfg.authClient, auth.FortnitePS4USClient)
 	cfg.deploymentID = cmp.Or(cfg.deploymentID, consts.DeploymentIDLiveFN)
@@ -173,6 +179,25 @@ func (c *Client) defaultHeader() http.Header {
 	return *c.header.Load()
 }
 
+func (c *Client) backgroundContext() context.Context {
+	c.bgMu.Lock()
+	defer c.bgMu.Unlock()
+	if c.bgCtx == nil {
+		c.bgCtx, c.bgCancel = context.WithCancel(context.Background())
+	}
+	return c.bgCtx
+}
+
+func (c *Client) cancelBackground() {
+	c.bgMu.Lock()
+	cancel := c.bgCancel
+	c.bgCtx, c.bgCancel = nil, nil
+	c.bgMu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 // Connect logs in and makes the client identify itself as the current version
 // of the game. It then opens the connections that were enabled using [WithXMPP]
 // and [WithSTOMP], unless they already are open, and creates a party if
@@ -211,8 +236,8 @@ func (c *Client) openConnections(ctx context.Context) (err error) {
 	var opened []func()
 	defer func() {
 		if err != nil {
-			for _, closeConnection := range opened {
-				closeConnection()
+			for i := len(opened) - 1; i >= 0; i-- {
+				opened[i]()
 			}
 		}
 	}()
@@ -240,12 +265,17 @@ func (c *Client) openConnections(ctx context.Context) (err error) {
 // Disconnect leaves the party, closes all connections and logs out, which invalidates the tokens
 // of the client. It can be used again if its token grant is repeatable.
 func (c *Client) Disconnect(ctx context.Context) error {
+	// Cancel background tasks first so in-flight HTTP calls do not hold locks.
+	c.cancelBackground()
+
 	var errs []error
 	if err := c.closeParty(ctx); err != nil {
 		errs = append(errs, fmt.Errorf("leave party: %w", err))
 	}
 	c.CloseXMPP()
 	c.CloseSTOMP()
+	// Cancel anything triggered by events arriving before connections closed.
+	c.cancelBackground()
 	c.presence.clear()
 	c.signer.clear()
 

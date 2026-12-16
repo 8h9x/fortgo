@@ -29,7 +29,7 @@ func (p Privacy) Settings() (Config, MetaUpdate, error) {
 		presence         PresencePermission
 		invite           string
 		inviteFrom       = "LeaderOnly"
-		acceptingMembers = "false"
+		acceptingMembers = "true"
 	)
 	config := Config{Joinability: JoinabilityOpen, Discoverability: DiscoverabilityAll}
 	update := MetaUpdate{Update: Meta{}}
@@ -37,13 +37,14 @@ func (p Privacy) Settings() (Config, MetaUpdate, error) {
 	switch p {
 	case PrivacyPublic:
 		presence, invite = PresencePermissionAnyone, "Anyone"
-		inviteFrom, acceptingMembers = "AnyMember", "true"
+		inviteFrom = "AnyMember"
 		update.Delete = []string{metaNotAcceptingReason}
 	case PrivacyFriendsOnly:
 		presence, invite = PresencePermissionLeader, "Leader"
 		update.Delete = []string{metaNotAcceptingReason}
 	case PrivacyPrivate:
 		presence, invite = PresencePermissionNoone, "Leader"
+		acceptingMembers = "false"
 		config = Config{Joinability: JoinabilityInviteAndFormer, Discoverability: DiscoverabilityInvitedOnly}
 		update.Delete = []string{metaNotAccepting}
 		update.Update[metaNotAcceptingReason] = "7"

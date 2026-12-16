@@ -40,8 +40,8 @@ const (
 )
 
 type FriendsPrivacySettings struct {
-	AcceptInvites PrivacySettingAcceptInvites `json:"acceptInvites"`
-	MutualPrivacy PrivacySettingMutualPrivacy `json:"mutualPrivacy"`
+	AcceptInvites PrivacySettingAcceptInvites `json:"acceptInvites,omitempty"`
+	MutualPrivacy PrivacySettingMutualPrivacy `json:"mutualPrivacy,omitempty"`
 }
 
 type FriendsLimits struct {

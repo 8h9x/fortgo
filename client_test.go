@@ -318,7 +318,32 @@ func TestOnlineWhileSTOMPIsOpen(t *testing.T) {
 }
 
 func TestNotAuthenticated(t *testing.T) {
-	if _, err := NewClient().Me(t.Context()); !errors.Is(err, auth.ErrNotAuthenticated) {
+	if _, err := NewClient(nil).Me(t.Context()); !errors.Is(err, auth.ErrNotAuthenticated) {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestPresencePropsAreCloned(t *testing.T) {
+	initial := map[string]string{"k": "v1"}
+	client, epic := newTestClient(t, WithPresence(presence.Update{Status: presence.StatusOnline, Props: initial}))
+	published := useSTOMPServer(t, client, epic, 0)
+
+	// Mutating the caller's map after WithPresence must not race or affect published presence.
+	initial["k"] = "mutated"
+	if err := client.OpenSTOMP(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	defer client.CloseSTOMP()
+	if body := <-published; !strings.Contains(body, `"k":"v1"`) {
+		t.Errorf("presence = %s, want k=v1", body)
+	}
+
+	nextProps := map[string]string{"k": "v2"}
+	if err := client.SetPresence(t.Context(), presence.Update{Status: presence.StatusAway, Props: nextProps}); err != nil {
+		t.Fatal(err)
+	}
+	nextProps["k"] = "mutated2"
+	if body := <-published; !strings.Contains(body, `"k":"v2"`) {
+		t.Errorf("presence = %s, want k=v2", body)
 	}
 }

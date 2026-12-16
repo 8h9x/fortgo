@@ -1,5 +1,5 @@
-// This example appears online, prints notifications about friends until it is
-// interrupted, and accepts incoming friend requests. Run the device_auth example first to create
+// This example prints notifications about friends until it is interrupted, and
+// accepts incoming friend requests. Run the device_auth example first to create
 // the credentials.
 package main
 
@@ -46,14 +46,18 @@ func main() {
 			if e.Status != xmpp.FriendshipPending || e.Direction != xmpp.FriendshipInbound {
 				return
 			}
-			me, err := client.Me(ctx)
-			if err != nil {
-				log.Println("Failed to get authenticated user: ", err)
-				return
-			}
-			if err := me.AddFriend(ctx, e.AccountID); err != nil {
-				log.Println("Failed to accept friend request: ", err)
-			}
+			go func() {
+				reqCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				defer cancel()
+				me, err := client.Me(reqCtx)
+				if err != nil {
+					log.Println("Failed to get authenticated user: ", err)
+					return
+				}
+				if err := me.AddFriend(reqCtx, e.AccountID); err != nil {
+					log.Println("Failed to accept friend request: ", err)
+				}
+			}()
 		}),
 		events.NewListenerFunc(func(e *xmpp.FriendRemoved) {
 			log.Printf("Friendship of %s and %s ended: %s", e.From, e.To, e.Reason)

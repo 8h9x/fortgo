@@ -79,7 +79,9 @@ func WithLeanResponse() ProfileOption {
 func (c *Client) ProfileOperation(ctx context.Context, accountID, operation string, profileID mcp.ProfileID, payload any, opts ...ProfileOption) (mcp.Response, error) {
 	cfg := profileConfig{route: ProfileRouteClient, revision: -1}
 	for _, opt := range opts {
-		opt(&cfg)
+		if opt != nil {
+			opt(&cfg)
+		}
 	}
 
 	query := url.Values{

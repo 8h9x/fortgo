@@ -63,6 +63,9 @@ func (n Notification) MarshalJSON() ([]byte, error) {
 	if all == nil {
 		all = Attributes{}
 	}
+	delete(all, "type")
+	delete(all, "primary")
+	delete(all, "client_request_id")
 	maps.Copy(all, common)
 	return marshal(all)
 }
@@ -75,7 +78,7 @@ func (n Notification) Decode(v any) error {
 		return err
 	}
 	if err := unmarshal(data, v); err != nil {
-		return fmt.Errorf("mcp: decode %s notification: %w", n.Type, err)
+		return fmt.Errorf("mcp: decode %q notification: %w", n.Type, err)
 	}
 	return nil
 }

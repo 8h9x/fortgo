@@ -37,6 +37,9 @@ func (c *Client) AddFriend(ctx context.Context, accountID, targetID, parentalCon
 
 // AcceptBulk accepts several friend requests and returns the accepted account IDs.
 func (c *Client) AcceptBulk(ctx context.Context, accountID string, targetIDs []string) ([]string, error) {
+	if len(targetIDs) == 0 {
+		return nil, nil
+	}
 	return request.Do[[]string](ctx, c.HTTPClient, http.MethodPost, consts.FriendsService,
 		request.Path("friends/api/v1/%s/incoming/accept", accountID),
 		request.WithQueryParameters(url.Values{"targetIds": {strings.Join(targetIDs, ",")}}))
@@ -68,9 +71,13 @@ func (c *Client) GetSuggested(ctx context.Context, accountID string) ([]Suggeste
 // GetRelations returns the relation to each of friendIDs. The shape of the
 // response is not documented.
 func (c *Client) GetRelations(ctx context.Context, accountID string, friendIDs []string) (json.RawMessage, error) {
+	query := url.Values{}
+	if len(friendIDs) > 0 {
+		query.Set("accounts", strings.Join(friendIDs, ","))
+	}
 	return request.Do[json.RawMessage](ctx, c.HTTPClient, http.MethodGet, consts.FriendsService,
 		request.Path("friends/api/v1/%s/relations", accountID),
-		request.WithQueryParameters(url.Values{"accounts": {strings.Join(friendIDs, ",")}}))
+		request.WithQueryParameters(query))
 }
 
 func (c *Client) GetRequestsIncoming(ctx context.Context, accountID string) ([]Friend, error) {
@@ -128,7 +135,7 @@ func (c *Client) GetPrivacySettings(ctx context.Context, accountID string) (Frie
 func (c *Client) SetPrivacySettings(ctx context.Context, accountID string, acceptInvites PrivacySettingAcceptInvites, mutualPrivacy PrivacySettingMutualPrivacy) (FriendsPrivacySettings, error) {
 	return request.Do[FriendsPrivacySettings](ctx, c.HTTPClient, http.MethodPatch, consts.FriendsService,
 		request.Path("friends/api/v1/%s/settings", accountID),
-		request.WithJSONBody(FriendsPrivacySettings{acceptInvites, mutualPrivacy}))
+		request.WithJSONBody(FriendsPrivacySettings{AcceptInvites: acceptInvites, MutualPrivacy: mutualPrivacy}))
 }
 
 func (c *Client) GetExternalSettings(ctx context.Context, accountID string, source ExternalSource) (ExternalSourcesSettings, error) {
@@ -139,5 +146,5 @@ func (c *Client) GetExternalSettings(ctx context.Context, accountID string, sour
 func (c *Client) SetExternalSettings(ctx context.Context, accountID string, source ExternalSource, doNotShowLinkingProposal bool) (ExternalSourcesSettings, error) {
 	return request.Do[ExternalSourcesSettings](ctx, c.HTTPClient, http.MethodPut, consts.FriendsService,
 		request.Path("friends/api/v1/%s/settings/externalSources/%s", accountID, string(source)),
-		request.WithJSONBody(ExternalSourcesSettings{doNotShowLinkingProposal}))
+		request.WithJSONBody(ExternalSourcesSettings{DoNotShowLinkingProposal: doNotShowLinkingProposal}))
 }

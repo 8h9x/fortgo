@@ -48,7 +48,9 @@ func TestDecodeProfile(t *testing.T) {
 		t.Fatal("response does not contain the full profile")
 	}
 
+	quests := 0
 	for id, item := range profile.ItemsOfType("quest") {
+		quests++
 		attributes, err := item.Attributes.As[struct {
 			State string `json:"quest_state"`
 		}]()
@@ -58,6 +60,9 @@ func TestDecodeProfile(t *testing.T) {
 		if id != "quest" || item.Name() != "daily_kills" || attributes.State != "Active" {
 			t.Errorf("unexpected quest %s: %+v %+v", id, item, attributes)
 		}
+	}
+	if quests != 1 {
+		t.Errorf("quests = %d, want 1", quests)
 	}
 	if other := profile.Items["other"]; other.TemplateID != "FromAnotherGame:thing" || string(other.Attributes["nested"]) != `{"a": [1]}` {
 		t.Errorf("unexpected item: %+v", other)
@@ -214,5 +219,64 @@ func TestNotificationRoundTrip(t *testing.T) {
 	var decoded Notification
 	if err := json.Unmarshal(data, &decoded); err != nil || !reflect.DeepEqual(decoded, n) {
 		t.Errorf("decoded = %+v, %v", decoded, err)
+	}
+
+	// Stale common fields in Fields must not leak when ClientRequestID is empty.
+	n.ClientRequestID = ""
+	n.Fields["client_request_id"] = json.RawMessage(`"stale"`)
+	data, err = json.Marshal(n)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"primary":false,"questId":"Quest:daily_kills","type":"questClaim"}`; string(data) != want {
+		t.Errorf("notification with stale field = %s", data)
+	}
+}
+
+func TestApplyEdgeCases(t *testing.T) {
+	// Duplicate fullProfileUpdate pointing to the same *Profile must slice after the last one.
+	base := &Profile{ProfileID: "athena", Revision: 1, Stats: Stats{Attributes: Attributes{}}}
+	p := base.Clone()
+	update := Update{
+		ProfileID: "athena",
+		Revision:  3,
+		Changes: []Change{
+			{Type: ChangeFullProfileUpdate, Profile: base},
+			{Type: ChangeFullProfileUpdate, Profile: base},
+			{Type: ChangeStatModified, Name: "empty"},
+		},
+	}
+	if err := p.Apply(update); err != nil {
+		t.Fatalf("Apply duplicate fullProfileUpdate: %v", err)
+	}
+	if got, err := p.Stats.Attributes.Get[string]("empty"); err != nil || got != "" {
+		t.Errorf("empty stat = %q, %v", got, err)
+	}
+
+	// Nil profile in fullProfileUpdate returns a descriptive error (not ErrUnknownChange).
+	err := p.Apply(Update{
+		ProfileID:    "athena",
+		BaseRevision: 3,
+		Revision:     4,
+		Changes:      []Change{{Type: ChangeFullProfileUpdate}},
+	})
+	if err == nil || errors.Is(err, ErrUnknownChange) {
+		t.Errorf("err = %v, want non-nil non-ErrUnknownChange", err)
+	}
+
+	// Attributes.Get on empty RawMessage matches Attributes.Decode.
+	attrs := Attributes{"k": nil}
+	if got, err := attrs.Get[int]("k"); err != nil || got != 0 {
+		t.Errorf("Get on nil raw = %d, %v", got, err)
+	}
+
+	// Clone on nil returns nil.
+	if (*Profile)(nil).Clone() != nil {
+		t.Error("nil Clone returned non-nil")
+	}
+
+	// Direct marshaling of nil Attributes / Item encodes nil maps as {}.
+	if data, err := json.Marshal(Item{TemplateID: "T:n"}); err != nil || string(data) != `{"templateId":"T:n","attributes":{},"quantity":0}` {
+		t.Errorf("Item marshal = %s, %v", data, err)
 	}
 }

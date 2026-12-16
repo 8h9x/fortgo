@@ -110,7 +110,10 @@ func decodeFrame(data []byte) (f frame, rest []byte, err error) {
 
 	contentLength, ok := f.Headers["content-length"]
 	if !ok {
-		f.Body, rest, _ = bytes.Cut(data, []byte{0})
+		f.Body, rest, ok = bytes.Cut(data, []byte{0})
+		if !ok {
+			return frame{}, nil, errors.New("incomplete STOMP frame")
+		}
 		return f, rest, nil
 	}
 	length, err := strconv.Atoi(contentLength)

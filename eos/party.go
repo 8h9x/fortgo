@@ -127,10 +127,10 @@ type invitePayload struct {
 }
 
 func newInvitePayload() invitePayload {
-	guid := make([]byte, 16)
-	_, _ = rand.Read(guid) // never fails
+	var guid [16]byte
+	_, _ = rand.Read(guid[:]) // never fails
 	return invitePayload{
-		GUID:              strings.ToUpper(hex.EncodeToString(guid)),
+		GUID:              strings.ToUpper(hex.EncodeToString(guid[:])),
 		SocialMenuContext: "Profile",
 		EPV:               "1",
 	}
@@ -168,9 +168,15 @@ func (c *Client) GetParty(ctx context.Context, partyID string) (Party, error) {
 
 // CreateParty creates a party led by the authenticated account.
 func (c *Client) CreateParty(ctx context.Context, connection PartyConnection, config PartyConfig) (Party, error) {
+	if connection.Meta == nil {
+		connection.Meta = PartyMeta{}
+	}
 	return request.Do[Party](ctx, c.HTTPClient, http.MethodPost, consts.EOSService,
 		partyInternalPath+"parties",
-		request.WithJSONBody(createPartyPayload{joinPartyPayload{connection}, config}))
+		request.WithJSONBody(createPartyPayload{
+			JoinInfo: joinPartyPayload{Connection: connection},
+			Config:   config,
+		}))
 }
 
 // UpdateParty changes a party.
@@ -182,9 +188,12 @@ func (c *Client) UpdateParty(ctx context.Context, partyID string, payload PartyU
 
 // JoinParty makes accountID a member of a party.
 func (c *Client) JoinParty(ctx context.Context, partyID, accountID string, connection PartyConnection) error {
+	if connection.Meta == nil {
+		connection.Meta = PartyMeta{}
+	}
 	return request.Exec(ctx, c.HTTPClient, http.MethodPost, consts.EOSService,
 		request.Path(partyInternalPath+"parties/%s/members/%s/join", partyID, accountID),
-		request.WithJSONBody(joinPartyPayload{connection}))
+		request.WithJSONBody(joinPartyPayload{Connection: connection}))
 }
 
 // ConnectParty associates a new connection with an existing member. It has to

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/rand"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -30,6 +31,9 @@ func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDe
 
 // GetToken exchanges tokenGrant for a token.
 func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, scope ...string) (Token, error) {
+	if authClient == nil {
+		return Token{}, errors.New("eos: auth client is required")
+	}
 	form := url.Values{}
 	if tokenGrant != nil {
 		form = tokenGrant.Clone()
@@ -37,6 +41,10 @@ func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, toke
 	if len(scope) > 0 {
 		form.Set("scope", strings.Join(scope, " "))
 	}
+	return c.postToken(ctx, authClient, form)
+}
+
+func (c *Client) postToken(ctx context.Context, authClient *auth.AuthClient, form url.Values) (Token, error) {
 	return request.Do[Token](ctx, c.HTTPClient, http.MethodPost, consts.EOSServiceAuth,
 		"token",
 		request.WithBasicToken(authClient.Base64()),
@@ -46,10 +54,16 @@ func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, toke
 // GetDeploymentToken is like [Client.GetToken], but returns an epic_id token
 // for a deployment. EOS Connect and the social services require one.
 func (c *Client) GetDeploymentToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, deploymentID string) (Token, error) {
-	tokenGrant = tokenGrant.Clone()
-	tokenGrant.Set("token_type", string(auth.TokenTypeEpicID))
-	tokenGrant.Set("deployment_id", deploymentID)
-	return c.GetToken(ctx, authClient, tokenGrant)
+	if authClient == nil {
+		return Token{}, errors.New("eos: auth client is required")
+	}
+	form := url.Values{}
+	if tokenGrant != nil {
+		form = tokenGrant.Clone()
+	}
+	form.Set("token_type", string(auth.TokenTypeEpicID))
+	form.Set("deployment_id", deploymentID)
+	return c.postToken(ctx, authClient, form)
 }
 
 // RevokeToken invalidates an access or refresh token.
@@ -64,6 +78,9 @@ func (c *Client) RevokeToken(ctx context.Context, token string) error {
 // which game services such as the locker require. An empty nonce is replaced
 // by a random one.
 func (c *Client) GetConnectToken(ctx context.Context, authClient *auth.AuthClient, accessToken, deploymentID, nonce string) (ConnectToken, error) {
+	if authClient == nil {
+		return ConnectToken{}, errors.New("eos: auth client is required")
+	}
 	form := auth.TokenGrantExternalAuth("epicgames_access_token", accessToken)
 	form.Set("deployment_id", deploymentID)
 	form.Set("nonce", cmp.Or(nonce, rand.Text()))

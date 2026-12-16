@@ -8,7 +8,7 @@ type Client struct {
 	HTTPClient *http.Client
 }
 
-// New returns a Client that authorizes its requests using httpClient.
+// New returns a Client that sends its requests using httpClient.
 func New(httpClient *http.Client) *Client {
-	return &Client{httpClient}
+	return &Client{HTTPClient: httpClient}
 }

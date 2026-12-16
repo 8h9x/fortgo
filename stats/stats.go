@@ -103,6 +103,9 @@ func (c *Client) QueryCategory(ctx context.Context, accountIDs []string, window 
 }
 
 func (c *Client) query(ctx context.Context, query url.Values, payload queryPayload) ([]AccountStats, error) {
+	if payload.Owners == nil {
+		payload.Owners = []string{}
+	}
 	return request.Do[[]AccountStats](ctx, c.HTTPClient, http.MethodPost, consts.StatsService,
 		"statsproxy/api/statsv2/query",
 		request.WithQueryParameters(query),

@@ -2,6 +2,7 @@ package auth
 
 import (
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/8h9x/fortgo/request"
@@ -33,7 +34,7 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if t.Header != nil {
 		for key, values := range t.Header() {
 			if _, ok := r.Header[key]; !ok {
-				r.Header[key] = values
+				r.Header[key] = slices.Clone(values)
 			}
 		}
 	}
@@ -65,8 +66,11 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 // caller addressed. http.Client withholds credentials in this case, so the
 // transport must not add them back.
 func leftOrigin(r *http.Request) bool {
+	if r.URL == nil {
+		return false
+	}
 	for resp := r.Response; resp != nil; resp = resp.Request.Response {
-		if resp.Request == nil || resp.Request.URL.Scheme != r.URL.Scheme || resp.Request.URL.Host != r.URL.Host {
+		if resp.Request == nil || resp.Request.URL == nil || resp.Request.URL.Scheme != r.URL.Scheme || resp.Request.URL.Host != r.URL.Host {
 			return true
 		}
 	}

@@ -162,7 +162,7 @@ func (s *conn) handleMessage(st *stanza) {
 	// Only the service itself is trusted to send notifications, as messages
 	// may also originate from other accounts.
 	admin := "xmpp-admin@" + s.client.cfg.Domain
-	if st.Type == "error" || st.Body == "" || bareJID(st.From) != admin {
+	if st.Type == "error" || st.Body == "" || !strings.EqualFold(bareJID(st.From), admin) {
 		return
 	}
 

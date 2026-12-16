@@ -46,6 +46,15 @@ type partyState struct {
 	lobbyID string             // empty if there is no party
 	keep    bool               // whether to create another party if there is none
 	stop    context.CancelFunc // ends maintainParty, nil if it is not running
+
+	// updateMu coalesces event-driven refreshes so bursts do not spawn
+	// unbounded goroutines.
+	updateMu        sync.Mutex
+	updateRunning   bool
+	updatePending   bool
+	updateReconnect bool
+	updatePartyID   string
+	updateCtx       context.Context
 }
 
 // CreateParty creates a party and leaves the current one, if any. This requires
@@ -191,7 +200,7 @@ func (c *Client) enterParty(ctx context.Context, partyID string, config PartyCon
 
 	c.party.lobbyID = p.ID
 	if c.party.stop == nil {
-		ctx, cancel := context.WithCancel(context.Background())
+		ctx, cancel := context.WithCancel(c.backgroundContext())
 		c.party.stop = cancel
 		go c.maintainParty(ctx)
 	}
@@ -461,10 +470,16 @@ func (c *Client) maintainParty(ctx context.Context) {
 			return
 		}
 		c.keepPartyAlive(ctx)
+		if ctx.Err() != nil {
+			c.party.mu.Unlock()
+			return
+		}
 		done := c.party.lobbyID == "" && !c.party.keep
 		if done {
-			c.party.stop()
-			c.party.stop = nil
+			if c.party.stop != nil {
+				c.party.stop()
+				c.party.stop = nil
+			}
 		}
 		c.party.mu.Unlock()
 		if done {
@@ -499,19 +514,64 @@ func (c *Client) keepPartyAlive(ctx context.Context) {
 func (c *Client) handlePartyEvent(event events.Event) {
 	switch e := event.(type) {
 	case *stomp.Connected, *xmpp.Connected:
-		go c.updateParty("", true)
+		c.schedulePartyUpdate("", true)
 	case *stomp.PartyUpdated:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberJoined:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberLeft:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberKicked:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberExpired:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyDisbanded:
-		go c.updateParty(e.PartyID, false)
+		c.schedulePartyUpdate(e.PartyID, false)
+	}
+}
+
+func (c *Client) schedulePartyUpdate(eosPartyID string, reconnect bool) {
+	ctx := c.backgroundContext()
+	c.party.updateMu.Lock()
+	if c.party.updatePending {
+		c.party.updateReconnect = c.party.updateReconnect || reconnect
+		if c.party.updatePartyID != eosPartyID {
+			c.party.updatePartyID = ""
+		}
+	} else {
+		c.party.updatePending = true
+		c.party.updateReconnect = reconnect
+		c.party.updatePartyID = eosPartyID
+	}
+	c.party.updateCtx = ctx
+	if c.party.updateRunning {
+		c.party.updateMu.Unlock()
+		return
+	}
+	c.party.updateRunning = true
+	c.party.updateMu.Unlock()
+
+	go c.runPartyUpdates()
+}
+
+func (c *Client) runPartyUpdates() {
+	for {
+		c.party.updateMu.Lock()
+		if !c.party.updatePending || c.party.updateCtx == nil || c.party.updateCtx.Err() != nil {
+			c.party.updatePending = false
+			c.party.updateRunning = false
+			c.party.updateMu.Unlock()
+			return
+		}
+		ctx := c.party.updateCtx
+		partyID := c.party.updatePartyID
+		reconnect := c.party.updateReconnect
+		c.party.updatePending = false
+		c.party.updateReconnect = false
+		c.party.updatePartyID = ""
+		c.party.updateMu.Unlock()
+
+		c.updatePartyContext(ctx, partyID, reconnect)
 	}
 }
 
@@ -519,10 +579,18 @@ func (c *Client) handlePartyEvent(event events.Event) {
 // empty. reconnect must be set after a connection was established, to associate
 // it with the party. It is called without holding the lock.
 func (c *Client) updateParty(eosPartyID string, reconnect bool) {
+	c.updatePartyContext(c.backgroundContext(), eosPartyID, reconnect)
+}
+
+func (c *Client) updatePartyContext(ctx context.Context, eosPartyID string, reconnect bool) {
+	ctx, cancel := context.WithTimeout(ctx, partyBackgroundTimeout)
+	defer cancel()
+
 	c.party.mu.Lock()
 	defer c.party.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), partyBackgroundTimeout)
-	defer cancel()
+	if ctx.Err() != nil {
+		return
+	}
 
 	if c.party.lobbyID == "" {
 		if reconnect && c.party.keep {
@@ -557,7 +625,7 @@ func (c *Client) reconnectParty(ctx context.Context) error {
 // logPartyError logs errors of work that is not done on behalf of a caller.
 func (c *Client) logPartyError(action string, err error) {
 	// Everything is done again once connected.
-	if err != nil && !errors.Is(err, stomp.ErrNotOpen) {
+	if err != nil && !errors.Is(err, stomp.ErrNotOpen) && !errors.Is(err, context.Canceled) {
 		c.config.logger.Warn("failed to "+action, "error", err)
 	}
 }

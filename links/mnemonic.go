@@ -15,7 +15,7 @@ const LatestVersion = -1
 
 func versionQuery(version int) url.Values {
 	query := url.Values{}
-	if version != LatestVersion {
+	if version > 0 {
 		query.Set("v", strconv.Itoa(version))
 	}
 	return query
@@ -63,6 +63,9 @@ func (c *Client) GetRelatedMnemonics(ctx context.Context, namespace Namespace, m
 // GetMnemonicInfoBulk returns several mnemonics at once. If ignoreFailures is
 // set, unknown mnemonics are omitted instead of failing the request.
 func (c *Client) GetMnemonicInfoBulk(ctx context.Context, namespace Namespace, mnemonics []GetMnemonicInfoBulkPayload, ignoreFailures bool) ([]MnemonicData, error) {
+	if mnemonics == nil {
+		mnemonics = []GetMnemonicInfoBulkPayload{}
+	}
 	query := url.Values{}
 	if ignoreFailures {
 		query.Set("ignoreFailures", "true")
