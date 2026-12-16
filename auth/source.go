@@ -7,133 +7,170 @@ import (
 	"time"
 )
 
+// ErrNotAuthenticated is returned when no token is available and there is no
+// way of obtaining one.
+var ErrNotAuthenticated = errors.New("not authenticated")
+
+// TokenSource is anything that can supply a token. It is the counterpart of
+// golang.org/x/oauth2's TokenSource with a context, and must be safe for
+// concurrent use.
 type TokenSource interface {
 	Token(ctx context.Context) (*Token, error)
 }
 
+// Invalidator is implemented by token sources that cache tokens. Invalidate
+// reports that accessToken was rejected, so that the next call to Token
+// fetches a new one.
+type Invalidator interface {
+	Invalidate(accessToken string)
+}
+
+// Invalidate tells src that accessToken was rejected, if src caches tokens.
+func Invalidate(src TokenSource, accessToken string) {
+	if i, ok := src.(Invalidator); ok {
+		i.Invalidate(accessToken)
+	}
+}
+
+// TokenSourceFunc adapts a function to a [TokenSource].
 type TokenSourceFunc func(ctx context.Context) (*Token, error)
 
+// Token implements [TokenSource].
 func (f TokenSourceFunc) Token(ctx context.Context) (*Token, error) {
 	return f(ctx)
 }
 
-type OnTokenRefresh func(token Token)
-
+// StaticTokenSource returns a source that always supplies token.
 func StaticTokenSource(token *Token) TokenSource {
-	var tokCopy *Token
-	if token != nil {
-		c := *token
-		tokCopy = &c
-	}
-	return TokenSourceFunc(func(ctx context.Context) (*Token, error) {
-		if tokCopy == nil || tokCopy.AccessToken == "" {
-			return nil, errors.New("not authenticated: token is empty")
+	token = token.clone()
+	return TokenSourceFunc(func(context.Context) (*Token, error) {
+		if token == nil || token.AccessToken == "" {
+			return nil, ErrNotAuthenticated
 		}
-		c := *tokCopy
-		return &c, nil
+		return token.clone(), nil
 	})
 }
 
+// RefreshFunc obtains a new token. prev is the last known token, which may
+// have expired or be nil.
+type RefreshFunc func(ctx context.Context, prev *Token) (*Token, error)
+
+// OnTokenRefresh is called with every new token a [ReuseTokenSource] obtains.
+type OnTokenRefresh func(token Token)
+
+// ReuseOption configures a [ReuseTokenSource].
 type ReuseOption func(*ReuseTokenSource)
 
+// WithExpiryDelta sets how long before its expiry a token is replaced. The
+// default is [DefaultExpiryDelta].
 func WithExpiryDelta(d time.Duration) ReuseOption {
 	return func(r *ReuseTokenSource) {
 		r.expiryDelta = d
 	}
 }
 
+// WithOnRefresh registers a function that is called after every refresh, for
+// example to persist the token. Callers of Token wait for it to return.
 func WithOnRefresh(fn OnTokenRefresh) ReuseOption {
 	return func(r *ReuseTokenSource) {
 		r.onRefresh = fn
 	}
 }
 
+// ReuseTokenSource caches a token and replaces it when it expires. Concurrent
+// callers share a single refresh.
 type ReuseTokenSource struct {
-	mu          sync.Mutex
-	token       *Token
-	refresh     func(ctx context.Context, prev *Token) (*Token, error)
+	refresh     RefreshFunc
 	expiryDelta time.Duration
 	onRefresh   OnTokenRefresh
+
+	// refreshing is a lock that, unlike a mutex, can be abandoned when the
+	// context of a waiting caller ends.
+	refreshing chan struct{}
+
+	mu    sync.Mutex // guards token
+	token *Token
 }
 
+// NewReuseTokenSource returns a source that supplies initial, which may be nil,
+// while it is valid and tokens from src from then on.
 func NewReuseTokenSource(initial *Token, src TokenSource, opts ...ReuseOption) *ReuseTokenSource {
 	return NewRefreshableTokenSource(initial, func(ctx context.Context, _ *Token) (*Token, error) {
-		if src == nil {
-			return nil, errors.New("not authenticated: no token source configured")
-		}
 		return src.Token(ctx)
 	}, opts...)
 }
 
-func NewRefreshableTokenSource(initial *Token, refresh func(ctx context.Context, prev *Token) (*Token, error), opts ...ReuseOption) *ReuseTokenSource {
+// NewRefreshableTokenSource is like [NewReuseTokenSource], but passes the
+// previous token to refresh so that its refresh token can be used.
+func NewRefreshableTokenSource(initial *Token, refresh RefreshFunc, opts ...ReuseOption) *ReuseTokenSource {
 	r := &ReuseTokenSource{
 		refresh:     refresh,
 		expiryDelta: DefaultExpiryDelta,
-	}
-	if initial != nil && initial.AccessToken != "" {
-		c := *initial
-		r.token = &c
+		refreshing:  make(chan struct{}, 1),
+		token:       initial.clone(),
 	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(r)
-		}
+		opt(r)
 	}
 	return r
 }
 
+// Token returns the cached token, refreshing it first if necessary.
 func (r *ReuseTokenSource) Token(ctx context.Context) (*Token, error) {
-	r.mu.Lock()
-	if r.token.ValidWithDelta(r.expiryDelta) {
-		c := *r.token
-		r.mu.Unlock()
-		return &c, nil
+	if token := r.Cached(); token.ValidWithDelta(r.expiryDelta) {
+		return token, nil
 	}
 
-	if r.refresh == nil {
-		r.mu.Unlock()
-		return nil, errors.New("not authenticated: no token refresh function configured")
+	select {
+	case r.refreshing <- struct{}{}:
+		defer func() { <-r.refreshing }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 
-	var prev *Token
-	if r.token != nil {
-		c := *r.token
-		prev = &c
+	// Another caller may have refreshed the token in the meantime.
+	prev := r.Cached()
+	if prev.ValidWithDelta(r.expiryDelta) {
+		return prev, nil
 	}
 
-	tok, err := r.refresh(ctx, prev)
+	token, err := r.refresh(ctx, prev)
 	if err != nil {
-		r.mu.Unlock()
 		return nil, err
 	}
-	if tok == nil || tok.AccessToken == "" {
-		r.mu.Unlock()
-		return nil, errors.New("token source returned empty token")
+	if token == nil || token.AccessToken == "" {
+		return nil, errors.New("token source returned an empty token")
 	}
 
-	stored := *tok
-	r.token = &stored
-	ret := *tok
-	onRefresh := r.onRefresh
+	r.mu.Lock()
+	r.token = token.clone()
 	r.mu.Unlock()
 
-	if onRefresh != nil {
-		onRefresh(ret)
+	if r.onRefresh != nil {
+		r.onRefresh(*token)
 	}
-
-	return &ret, nil
+	return token.clone(), nil
 }
 
+// Cached returns the current token without refreshing it. It is nil if there is
+// none, and may have expired.
 func (r *ReuseTokenSource) Cached() *Token {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.token == nil {
-		return nil
-	}
-	c := *r.token
-	return &c
+	return r.token.clone()
 }
 
+// Invalidate implements [Invalidator]. It keeps the refresh token, and has no
+// effect if accessToken has already been replaced.
+func (r *ReuseTokenSource) Invalidate(accessToken string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.token != nil && r.token.AccessToken == accessToken {
+		r.token.AccessToken = ""
+	}
+}
+
+// Clear forgets the current token, including its refresh token.
 func (r *ReuseTokenSource) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()

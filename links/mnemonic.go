@@ -2,7 +2,6 @@ package links
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -11,118 +10,84 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-func getMnemonicInfoRaw[T MnemonicData | MnemonicDataWithActivationHistory](ctx context.Context, httpClient *http.Client, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (T, error) {
-	includeActivationHistory := false
+// LatestVersion selects the currently active version of a mnemonic.
+const LatestVersion = -1
 
-	var data T
-	switch any(data).(type) {
-	case MnemonicDataWithActivationHistory:
-		includeActivationHistory = true
-	}
-
+func versionQuery(version int) url.Values {
 	query := url.Values{}
+	if version != LatestVersion {
+		query.Set("v", strconv.Itoa(version))
+	}
+	return query
+}
+
+func mnemonicQuery(mnemonicType MnemonicType, version int) url.Values {
+	query := versionQuery(version)
 	if mnemonicType != "" {
 		query.Set("type", string(mnemonicType))
 	}
-	if version != -1 {
-		query.Set("v", strconv.Itoa(version))
-	}
-	if includeActivationHistory {
-		query.Set("includeActivationHistory", "true")
-	}
-
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic/%s", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
-		request.WithQueryParameters(query),
-	)
-	if err != nil {
-		return data, err
-	}
-
-	res, err := httpClient.Do(req)
-	if err != nil {
-		return data, err
-	}
-
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return data, err
-	}
-
-	return data, err
+	return query
 }
 
-// GetMnemonicInfo fetches information about provided mnemonic on the namespace given a matching mnemonicType,
-// set version to '-1' in order to fetch latest
+// GetMnemonicInfo returns a version of a mnemonic, or the active one if
+// version is [LatestVersion]. mnemonicType may be empty.
 func (c *Client) GetMnemonicInfo(ctx context.Context, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicData, error) {
-	return getMnemonicInfoRaw[MnemonicData](ctx, c.HTTPClient, namespace, mnemonic, mnemonicType, version)
+	return request.Do[MnemonicData](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
+		request.Path("links/api/%s/mnemonic/%s", string(namespace), mnemonic),
+		request.WithQueryParameters(mnemonicQuery(mnemonicType, version)))
 }
 
-// GetMnemonicInfoWithActivationHistory fetches information with activation history and extended metadata about provided mnemonic on the namespace given a matching mnemonicType,
-// set version to '-1' in order to fetch latest
+// GetMnemonicInfoWithActivationHistory is like [Client.GetMnemonicInfo], but
+// includes when each version was activated.
 func (c *Client) GetMnemonicInfoWithActivationHistory(ctx context.Context, namespace Namespace, mnemonic string, mnemonicType MnemonicType, version int) (MnemonicDataWithActivationHistory, error) {
-	return getMnemonicInfoRaw[MnemonicDataWithActivationHistory](ctx, c.HTTPClient, namespace, mnemonic, mnemonicType, version)
+	query := mnemonicQuery(mnemonicType, version)
+	query.Set("includeActivationHistory", "true")
+	return request.Do[MnemonicDataWithActivationHistory](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
+		request.Path("links/api/%s/mnemonic/%s", string(namespace), mnemonic),
+		request.WithQueryParameters(query))
 }
 
+// GetMnemonicVersions returns every version of a mnemonic.
+func (c *Client) GetMnemonicVersions(ctx context.Context, namespace Namespace, mnemonic string) ([]MnemonicData, error) {
+	return request.Do[[]MnemonicData](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
+		request.Path("links/api/%s/mnemonic/%s/all", string(namespace), mnemonic))
+}
+
+// GetRelatedMnemonics returns a mnemonic together with its parents and children.
 func (c *Client) GetRelatedMnemonics(ctx context.Context, namespace Namespace, mnemonic string, version int) (GetRelatedMnemonicsResponse, error) {
-	query := url.Values{}
-	if version != -1 {
-		query.Set("v", strconv.Itoa(version))
-	}
-
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic/%s/related", url.PathEscape(string(namespace)), url.PathEscape(mnemonic)),
-		request.WithQueryParameters(query),
-	)
-	if err != nil {
-		return GetRelatedMnemonicsResponse{}, err
-	}
-
-	res, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return GetRelatedMnemonicsResponse{}, err
-	}
-
-	var data GetRelatedMnemonicsResponse
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return GetRelatedMnemonicsResponse{}, err
-	}
-
-	return data, err
+	return request.Do[GetRelatedMnemonicsResponse](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
+		request.Path("links/api/%s/mnemonic/%s/related", string(namespace), mnemonic),
+		request.WithQueryParameters(versionQuery(version)))
 }
 
+// GetMnemonicInfoBulk returns several mnemonics at once. If ignoreFailures is
+// set, unknown mnemonics are omitted instead of failing the request.
 func (c *Client) GetMnemonicInfoBulk(ctx context.Context, namespace Namespace, mnemonics []GetMnemonicInfoBulkPayload, ignoreFailures bool) ([]MnemonicData, error) {
 	query := url.Values{}
 	if ignoreFailures {
 		query.Set("ignoreFailures", "true")
 	}
-
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		consts.LinksService,
-		fmt.Sprintf("links/api/%s/mnemonic", url.PathEscape(string(namespace))),
+	return request.Do[[]MnemonicData](ctx, c.HTTPClient, http.MethodPost, consts.LinksService,
+		request.Path("links/api/%s/mnemonic", string(namespace)),
 		request.WithQueryParameters(query),
-		request.WithJSONBody(&mnemonics),
-	)
-	if err != nil {
-		return []MnemonicData{}, err
-	}
+		request.WithJSONBody(mnemonics))
+}
 
-	res, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return []MnemonicData{}, err
-	}
+// CreateUserMnemonic publishes a new mnemonic.
+func (c *Client) CreateUserMnemonic(ctx context.Context, namespace Namespace, accountID string, payload CreateUserMnemonicPayload) (MnemonicDataWithActivationHistory, error) {
+	return request.Do[MnemonicDataWithActivationHistory](ctx, c.HTTPClient, http.MethodPost, consts.LinksService,
+		request.Path("links/api/%s/author/%s", string(namespace), accountID),
+		request.WithJSONBody(payload))
+}
 
-	var data []MnemonicData
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return []MnemonicData{}, err
-	}
+// GetUserMnemonics returns every mnemonic accountID has published.
+func (c *Client) GetUserMnemonics(ctx context.Context, namespace Namespace, accountID string) ([]MnemonicData, error) {
+	return request.Do[[]MnemonicData](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
+		request.Path("links/api/%s/author/%s", string(namespace), accountID))
+}
 
-	return data, err
+// ActivateUserMnemonic makes version the active version of a mnemonic.
+func (c *Client) ActivateUserMnemonic(ctx context.Context, namespace Namespace, accountID, mnemonic string, version int) error {
+	return request.Exec(ctx, c.HTTPClient, http.MethodPut, consts.LinksService,
+		request.Path("links/api/%s/author/%s/%s/%s/activate", string(namespace), accountID, mnemonic, strconv.Itoa(version)))
 }

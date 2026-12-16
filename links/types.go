@@ -79,45 +79,61 @@ type UnlockCondition struct {
 	Type string `json:"type"`
 }
 
+// UnlockConditionGroup is a list of conditions that belong together.
+type UnlockConditionGroup struct {
+	Conditions []UnlockCondition `json:"conditions"`
+}
+
+// UnlockConditions must be met to play an island.
+type UnlockConditions struct {
+	AllOf            UnlockConditionGroup `json:"allOf"`
+	PartyEligibility string               `json:"partyEligibility"`
+}
+
+type LobbyBackgroundImage struct {
+	Url string `json:"url"`
+}
+
+type MatchmakingV2 struct {
+	RatingType string `json:"ratingType"`
+	IsRanked   bool   `json:"isRanked"`
+}
+
+// Ratings contains the age ratings of an island by rating board.
+type Ratings struct {
+	RatingReceivedTime time.Time              `json:"rating_received_time"`
+	Boards             map[string]RatingBoard `json:"boards"`
+}
+
+// FallbackLinks contains what to use if an island is not available.
+type FallbackLinks struct {
+	Graceful string `json:"graceful"`
+}
+
 type MnemonicMetadataExtended struct {
 	MnemonicMetadata
-	ExtraVideoVUIDs          []string `json:"extra_video_vuids"`
-	LobbyBackgroundImageUrls struct {
-		Url string `json:"url"`
-	} `json:"lobby_background_image_urls"`
-	BlogCategory     string `json:"blog_category"`
-	FrontendPlugin   string `json:"frontend_plugin"`
-	Locale           string `json:"locale"`
-	UnlockConditions struct {
-		AllOf struct {
-			Conditions []UnlockCondition `json:"conditions"`
-		} `json:"allOf"`
-		PartyEligibility string `json:"partyEligibility"`
-	} `json:"unlockConditions"`
-	SubLinkCodes  []string `json:"sub_link_codes"`
-	MatchmakingV2 struct {
-		RatingType string `json:"ratingType"`
-		IsRanked   bool   `json:"isRanked"`
-	} `json:"matchmakingV2"`
-	AltTagline          LocalizationMap `json:"alt_tagline"`
-	ActivatedPublicDate time.Time       `json:"activated_public_date,omitzero"`
-	MatchmakingPlugins  []string        `json:"matchmaking_plugins"`
-	Ratings             struct {
-		RatingReceivedTime time.Time              `json:"rating_received_time"`
-		Boards             map[string]RatingBoard `json:"boards"`
-	} `json:"ratings"`
-	CcuSourceLinks []string `json:"ccu_source_links"`
-	WebSlug        string   `json:"web_slug,omitempty"`
-	FallbackLinks  struct {
-		Graceful string `json:"graceful"`
-	} `json:"fallback_links"`
-	Tagline            string            `json:"tagline"`
-	ExtraImageUrls     []ImageMap        `json:"extra_image_urls"`
-	SquareImageUrls    ImageMap          `json:"square_image_urls"`
-	CorrespondingSets  map[string]string `json:"corresponding_sets"`
-	GenreLabels        []string          `json:"genre_labels,omitempty"`
-	CategoryLabels     []string          `json:"category_labels,omitempty"`
-	DefaultSubLinkCode string            `json:"default_sub_link_code"`
+	ExtraVideoVUIDs          []string             `json:"extra_video_vuids"`
+	LobbyBackgroundImageUrls LobbyBackgroundImage `json:"lobby_background_image_urls"`
+	BlogCategory             string               `json:"blog_category"`
+	FrontendPlugin           string               `json:"frontend_plugin"`
+	Locale                   string               `json:"locale"`
+	UnlockConditions         UnlockConditions     `json:"unlockConditions"`
+	SubLinkCodes             []string             `json:"sub_link_codes"`
+	MatchmakingV2            MatchmakingV2        `json:"matchmakingV2"`
+	AltTagline               LocalizationMap      `json:"alt_tagline"`
+	ActivatedPublicDate      time.Time            `json:"activated_public_date,omitzero"`
+	MatchmakingPlugins       []string             `json:"matchmaking_plugins"`
+	Ratings                  Ratings              `json:"ratings"`
+	CcuSourceLinks           []string             `json:"ccu_source_links"`
+	WebSlug                  string               `json:"web_slug,omitempty"`
+	FallbackLinks            FallbackLinks        `json:"fallback_links"`
+	Tagline                  string               `json:"tagline"`
+	ExtraImageUrls           []ImageMap           `json:"extra_image_urls"`
+	SquareImageUrls          ImageMap             `json:"square_image_urls"`
+	CorrespondingSets        map[string]string    `json:"corresponding_sets"`
+	GenreLabels              []string             `json:"genre_labels,omitempty"`
+	CategoryLabels           []string             `json:"category_labels,omitempty"`
+	DefaultSubLinkCode       string               `json:"default_sub_link_code"`
 }
 
 type MnemonicData struct {

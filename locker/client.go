@@ -1,13 +1,22 @@
+// Package locker wraps Fortnite's locker service, which stores equipped
+// cosmetics and presets. It requires an EOS Connect token.
 package locker
 
 import (
+	"cmp"
 	"net/http"
+
+	"github.com/8h9x/fortgo/consts"
 )
 
+// Client calls the locker service.
 type Client struct {
-	HTTPClient *http.Client
+	HTTPClient   *http.Client
+	DeploymentID string
 }
 
-func New(httpClient *http.Client) *Client {
-	return &Client{httpClient}
+// New returns a Client that authorizes its requests using httpClient.
+// deploymentID defaults to [consts.DeploymentIDLiveFN].
+func New(httpClient *http.Client, deploymentID string) *Client {
+	return &Client{httpClient, cmp.Or(deploymentID, consts.DeploymentIDLiveFN)}
 }

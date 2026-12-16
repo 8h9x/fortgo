@@ -15,9 +15,8 @@ type Friend struct {
 	Created   time.Time `json:"created"`
 }
 
-type SuggestedFriend json.RawMessage
-
-type Relation json.RawMessage
+// SuggestedFriend is left undecoded because its shape is not documented.
+type SuggestedFriend = json.RawMessage
 
 type BlockedPlayer struct {
 	AccountID string    `json:"accountId"`

@@ -1,0 +1,183 @@
+// Package realtime contains what the XMPP and STOMP clients have in common: it
+// keeps a connection open and delivers its events.
+package realtime
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math/rand/v2"
+	"sync"
+	"time"
+
+	"github.com/8h9x/fortgo/events"
+)
+
+const (
+	minRetryDelay = time.Second
+	maxRetryDelay = time.Minute
+	// A connection that lasted this long is considered to have been stable.
+	stableAfter = time.Minute
+	// A connection that takes longer than this to become ready is given up.
+	readyTimeout = 30 * time.Second
+
+	eventQueueSize = 1024
+)
+
+var (
+	ErrAlreadyOpen = errors.New("connection is already open")
+	ErrNotOpen     = errors.New("connection is not open")
+
+	errReadyTimeout = errors.New("timed out waiting for the connection to become ready")
+)
+
+// ServeFunc opens a connection, calls ready once it can be used and serves it
+// until it is lost or ctx is done. It must not return before the connection is
+// closed, and must call ready on the goroutine it was called on.
+type ServeFunc func(ctx context.Context, ready func()) error
+
+// Session keeps a connection open by calling Serve again whenever it returns.
+// The fields must be set before it is opened.
+type Session struct {
+	Serve    ServeFunc
+	Dispatch func(event events.Event)
+	Logger   *slog.Logger
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{} // closed when the session has ended, nil if never opened
+	queue  chan events.Event
+}
+
+// Open opens the connection and returns once it is ready. If that fails, the
+// error is returned and no further attempts are made. Afterwards the session
+// is independent of ctx and lasts until Close is called.
+func (s *Session) Open(ctx context.Context) error {
+	s.mu.Lock()
+	if s.done != nil {
+		select {
+		case <-s.done:
+		default:
+			s.mu.Unlock()
+			return ErrAlreadyOpen
+		}
+	}
+	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
+	s.cancel, s.done = cancel, done
+	s.queue = make(chan events.Event, eventQueueSize)
+	go s.dispatch(runCtx, s.queue)
+	s.mu.Unlock()
+
+	opened := make(chan error, 1)
+	go func() {
+		defer close(done)
+		defer cancel()
+		s.run(runCtx, opened)
+	}()
+
+	select {
+	case err := <-opened:
+		if err != nil {
+			<-done
+		}
+		return err
+	case <-ctx.Done():
+		cancel()
+		<-done
+		return context.Cause(ctx)
+	}
+}
+
+// Close closes the connection and waits until that is done. Events that were
+// not dispatched yet are discarded. It may be called by event listeners.
+func (s *Session) Close() {
+	s.mu.Lock()
+	cancel, done := s.cancel, s.done
+	s.mu.Unlock()
+
+	if done == nil {
+		return
+	}
+	cancel()
+	<-done
+}
+
+// Emit queues an event. It never blocks, so that slow listeners do not stop the
+// connection from being read, which would cause it to be lost.
+func (s *Session) Emit(event events.Event) {
+	s.mu.Lock()
+	queue := s.queue
+	s.mu.Unlock()
+
+	select {
+	case queue <- event:
+	default:
+		s.Logger.Error("event discarded because listeners are too slow")
+	}
+}
+
+func (s *Session) dispatch(ctx context.Context, queue <-chan events.Event) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event := <-queue:
+			if ctx.Err() != nil {
+				return
+			}
+			s.Dispatch(event)
+		}
+	}
+}
+
+func (s *Session) run(ctx context.Context, opened chan<- error) {
+	delay := minRetryDelay
+	for first := true; ; first = false {
+		readyAt, err := s.serveOnce(ctx, func() {
+			if first {
+				opened <- nil
+			}
+		})
+		if first && readyAt.IsZero() {
+			opened <- err
+			return
+		}
+		if ctx.Err() != nil {
+			return
+		}
+
+		if !readyAt.IsZero() && time.Since(readyAt) >= stableAfter {
+			delay = minRetryDelay
+		}
+		// Up to 50% jitter spreads the attempts of many clients.
+		wait := delay + rand.N(delay/2)
+		delay = min(delay*2, maxRetryDelay)
+
+		s.Logger.Warn("connection lost, reconnecting", "error", err, "wait", wait)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
+func (s *Session) serveOnce(ctx context.Context, onReady func()) (readyAt time.Time, err error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	timeout := time.AfterFunc(readyTimeout, func() { cancel(errReadyTimeout) })
+	defer timeout.Stop()
+
+	err = s.Serve(ctx, func() {
+		timeout.Stop()
+		readyAt = time.Now()
+		onReady()
+	})
+	if cause := context.Cause(ctx); cause != nil {
+		err = cause
+	} else if err == nil {
+		err = errors.New("connection closed")
+	}
+	return readyAt, err
+}

@@ -4,9 +4,9 @@ Fortgo is in active pre-release development and constant breaking changes betwee
 
 A library for making requests to Epic Games APIs--primarily targeting fortnite related endpoints.
 
-Installation: `go get github.com/8h9x/fortgo`
+Installation: `go get github.com/8h9x/fortgo` (requires Go 1.27)
 
-Simple client creation example:
+## Getting started
 
 #### `/examples/authorization_code/main.go`
 
@@ -45,4 +45,89 @@ func main() {
 }
 ```
 
-For a more complete example, see [Blast](https://github.com/8h9x/BlastBot)
+Tokens are refreshed when needed. To resume a session later, save them using `WithOnTokenRefresh` and pass the latest one to `WithToken`, or log in using a device auth as in [`examples/device_auth`](examples/device_auth/main.go).
+
+## Usage
+
+The client has methods for what is commonly done on behalf of its account:
+
+```go
+me, err := client.Me(ctx)
+friends, err := me.FetchFriends(ctx)
+
+party, err := client.Party(ctx) // fortgo.ErrNoParty if there is none
+err = party.Invite(ctx, friendID)
+
+err = client.SendWhisper(ctx, friendID, "Hello!")
+```
+
+Everything else is available through `client.Services`, which shares the client's tokens:
+
+```go
+catalog, err := client.Services.Fortnite.GetCatalog(ctx, "en")
+```
+
+Unsuccessful responses are returned as `*request.EpicGamesRestError`. Use `request.HasErrorCode` to check for one of the codes in the `consts` package.
+
+### Profiles
+
+Profiles are handled by the `mcp` package, which is not specific to Fortnite. The attributes of items are kept as raw JSON, so they can be decoded into any struct after looking at the template ID. The `fortnite` package contains some for well-known items:
+
+```go
+profile, err := client.Profile(ctx, fortnite.ProfileCampaign)
+
+for id, item := range profile.ItemsOfType(fortnite.ItemTypeHero) {
+    hero, err := item.Attributes.As[fortnite.HeroAttributes]()
+    // ...
+    fmt.Println(id, item.TemplateID, hero.Level)
+}
+```
+
+There is a method for every known operation, such as `client.ClaimQuestReward`. The others can be sent using `client.ProfileOperation`.
+
+Everything can be encoded as well, for example to implement a compatible backend:
+
+```go
+quest, err := mcp.NewItem("Quest:daily_kills", 1, fortnite.QuestAttributes{State: "Active"})
+err = fortnite.SetQuestObjectives(quest.Attributes, map[string]int{"kills": 0})
+```
+
+`mcp.NewNotification`, `mcp.NewItemAttrChanged` and `mcp.NewStatModified` do the same for the other parts of a `mcp.Response`.
+
+### Events
+
+Events are received over two connections, which `Connect` opens if they are enabled:
+
+- `WithXMPP`: notifications about friends and parties.
+- `WithSTOMP`: chat messages, presences of friends and EOS parties. It also makes the account appear online. Use `WithPresence` or `SetPresence` to change its status or activity.
+
+```go
+client := fortgo.NewClient(
+    // ...
+    fortgo.WithXMPP(),
+    fortgo.WithSTOMP(),
+)
+client.AddEventListeners(events.NewListenerFunc(func(e *xmpp.FriendUpdated) {
+    log.Println(e.AccountID, e.Status)
+}))
+err := client.Connect(ctx)
+```
+
+Once open, connections are reestablished automatically until `Disconnect` is called. To open or close one at any other time, use `OpenXMPP`, `CloseXMPP`, `OpenSTOMP` and `CloseSTOMP`.
+
+### Parties
+
+An account that is online is not in a party yet, so friends can not join it. `WithParty` makes `Connect` create one, which requires both connections. It is kept alive, and replaced whenever the account is not in a party anymore.
+
+```go
+client := fortgo.NewClient(
+    // ...
+    fortgo.WithXMPP(),
+    fortgo.WithSTOMP(),
+    fortgo.WithParty(fortgo.PartyConfig{Privacy: party.PrivacyPublic, MaxSize: 4}),
+)
+```
+
+Use `CreateParty` or `JoinParty` to do so at any other time, and the `SetPrivacy` method of the party to change who can join. Requests to join are received as `*stomp.PartyJoinRequestCreated` and accepted by inviting the account.
+
+See [`examples`](examples) for complete programs. For a more complete example, see [Blast](https://github.com/8h9x/BlastBot)

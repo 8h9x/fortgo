@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -32,7 +31,7 @@ func main() {
 
 	deviceAuthorization, err := authSvc.CreateDeviceCode(ctx, clientToken)
 	if err != nil {
-		log.Fatal("Unable to generate client credentials: ", err)
+		log.Fatal("Unable to create device code: ", err)
 	}
 
 	timeout := time.Second * time.Duration(deviceAuthorization.ExpiresIn)
@@ -51,7 +50,7 @@ func main() {
 
 	err = client.Connect(ctx)
 	if err != nil {
-		log.Fatal("Failed to connect to client", err)
+		log.Fatal("Failed to connect to client: ", err)
 	}
 
 	log.Println("Fortgo client connected!")
@@ -76,8 +75,7 @@ func waitForConfirmAndGetToken(authSvc *account.Client, authClient *auth.AuthCli
 				auth.TokenTypeEG1,
 			)
 			if err != nil {
-				var apiErr *request.EpicGamesRestError
-				if errors.As(err, &apiErr) && apiErr.ErrorCode == consts.ErrorAccountOauthAuthorizationPending {
+				if request.HasErrorCode(err, consts.ErrorAccountOauthAuthorizationPending) {
 					log.Println(err)
 					continue
 				}

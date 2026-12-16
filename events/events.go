@@ -1,0 +1,71 @@
+// Package events delivers events to listeners.
+//
+// The types of the events are defined by the packages that produce them, such
+// as xmpp and stomp.
+package events
+
+import (
+	"slices"
+	"sync"
+)
+
+// Event is a pointer to a struct, such as *xmpp.FriendAdded.
+type Event any
+
+// Listener receives events of any type.
+type Listener interface {
+	OnEvent(event Event)
+}
+
+type listenerFunc[E Event] struct {
+	f func(event E)
+}
+
+func (l *listenerFunc[E]) OnEvent(event Event) {
+	if e, ok := event.(E); ok {
+		l.f(e)
+	}
+}
+
+// NewListenerFunc returns a Listener that calls f for events of type E. Use
+// [Event] as the type to receive all of them.
+func NewListenerFunc[E Event](f func(event E)) Listener {
+	return &listenerFunc[E]{f}
+}
+
+// Manager passes events on to its listeners. The zero value is ready to use,
+// and it is safe for concurrent use.
+type Manager struct {
+	mu        sync.RWMutex
+	listeners []Listener
+}
+
+// AddListeners registers listeners.
+func (m *Manager) AddListeners(listeners ...Listener) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	// Clipping makes append copy, as Dispatch may be iterating over the slice.
+	m.listeners = append(slices.Clip(m.listeners), listeners...)
+}
+
+// RemoveListeners removes listeners that were registered before. The same
+// values that were passed to AddListeners must be used.
+func (m *Manager) RemoveListeners(listeners ...Listener) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.listeners = slices.DeleteFunc(slices.Clone(m.listeners), func(l Listener) bool {
+		return slices.Contains(listeners, l)
+	})
+}
+
+// Dispatch calls all listeners in the order they were added and returns when
+// they are done.
+func (m *Manager) Dispatch(event Event) {
+	m.mu.RLock()
+	listeners := m.listeners
+	m.mu.RUnlock()
+
+	for _, l := range listeners {
+		l.OnEvent(event)
+	}
+}

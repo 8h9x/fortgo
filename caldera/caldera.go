@@ -8,28 +8,10 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
+// GetAnticheatProvider returns the anti-cheat that has to be used to launch a game.
 func (c *Client) GetAnticheatProvider(ctx context.Context, payload *AnticheatProviderPayload) (AnticheatProviderResponse, error) {
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		consts.CalderaService,
+	return request.Do[AnticheatProviderResponse](ctx, c.HTTPClient, http.MethodPost, consts.CalderaService,
 		"caldera/api/v1/launcher/racp",
 		request.WithoutAuth(),
-		request.WithJSONBody(payload),
-	)
-	if err != nil {
-		return AnticheatProviderResponse{}, err
-	}
-
-	res, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return AnticheatProviderResponse{}, err
-	}
-
-	var data AnticheatProviderResponse
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return AnticheatProviderResponse{}, err
-	}
-
-	return data, err
+		request.WithJSONBody(payload))
 }

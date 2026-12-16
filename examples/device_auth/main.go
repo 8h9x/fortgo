@@ -59,7 +59,7 @@ func main() {
 			log.Fatal("Unable to get authenticated user: ", err)
 		}
 
-		deviceAuth, err := client.Services.Account.CreateDeviceAuth(ctx, me.ID)
+		deviceAuth, err := me.CreateDeviceAuth(ctx)
 		if err != nil {
 			log.Fatal("Unable to create deviceAuth: ", err)
 		}

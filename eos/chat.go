@@ -1,70 +1,180 @@
 package eos
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
+	"time"
+	"uuid"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
 )
 
-func (c *Client) CreateConversation(ctx context.Context, title string, conversationType string, members []string, createIfExists bool) (Conversation, error) {
-	query := url.Values{}
-	if createIfExists {
-		query.Add("createIfExists", "true")
-	}
+// ConversationTypeDM is the type of conversations between two friends.
+const ConversationTypeDM = "dm"
 
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodPost,
-		consts.EOSService,
-		"chat/v1/public/_/conversations",
-		request.WithQueryParameters(query),
-		request.WithJSONBody(&CreateConversationPayload{
-			Title:   title,
-			Type:    conversationType,
-			Members: members,
-		}),
-	)
-	if err != nil {
-		return Conversation{}, err
-	}
-
-	res, err := c.HTTPClient.Do(req)
-	if err != nil {
-		return Conversation{}, err
-	}
-
-	var data Conversation
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return Conversation{}, err
-	}
-
-	return data, err
+// PartyConversationID returns the ID of the conversation of an EOS party.
+func PartyConversationID(partyID string) string {
+	return "ep-" + partyID
 }
 
+type createConversationPayload struct {
+	Title   string   `json:"title"`
+	Type    string   `json:"type"`
+	Members []string `json:"members"`
+}
+
+// Conversation is a chat between two or more accounts.
+type Conversation struct {
+	ConversationID string    `json:"conversationId"`
+	DateCreated    time.Time `json:"dateCreated"`
+	IsActive       bool      `json:"isActive"`
+	IsReportable   bool      `json:"isReportable"`
+	Members        []string  `json:"members"`
+}
+
+// ConversationSummary counts the conversations of an account.
+type ConversationSummary struct {
+	ConversationCount           int  `json:"conversationCount"`
+	UnreadMessages              int  `json:"unreadMessages"`
+	UnreadPendingInvites        int  `json:"unreadPendingInvites"`
+	HasMoreUnreadMessages       bool `json:"hasMoreUnreadMessages"`
+	HasMoreUnreadPendingInvites bool `json:"hasMoreUnreadPendingInvites"`
+}
+
+// CreateConversation returns the conversation between members, creating it if
+// it does not exist.
+func (c *Client) CreateConversation(ctx context.Context, title, conversationType string, members []string, createIfExists bool) (Conversation, error) {
+	return request.Do[Conversation](ctx, c.HTTPClient, http.MethodPost, consts.EOSService,
+		"chat/v1/public/_/conversations",
+		request.WithQueryParameters(url.Values{"createIfExists": {strconv.FormatBool(createIfExists)}}),
+		request.WithJSONBody(createConversationPayload{Title: title, Type: conversationType, Members: members}))
+}
+
+// GetConversationSummary returns a summary of an account's conversations.
 func (c *Client) GetConversationSummary(ctx context.Context, accountID string) (ConversationSummary, error) {
-	req, err := request.NewRequestWithContext(
-		ctx,
-		http.MethodGet,
-		consts.EOSService,
-		fmt.Sprintf("chat/v1/public/_/users/%s/summary", url.PathEscape(accountID)),
-	)
+	return request.Do[ConversationSummary](ctx, c.HTTPClient, http.MethodGet, consts.EOSService,
+		request.Path("chat/v1/public/_/users/%s/summary", accountID))
+}
+
+// MessageSigner signs chat messages on behalf of an account.
+type MessageSigner struct {
+	AccountID string
+	Platform  consts.Platform
+	// Key signs the messages.
+	Key ed25519.PrivateKey
+	// Certificate is the JWT returned by the publickey service after
+	// registering the public half of Key.
+	Certificate string
+}
+
+// MessageContent is the content of a chat message. It is transmitted as base64
+// encoded JSON.
+type MessageContent struct {
+	MessageID      string            `json:"mid"`
+	SenderID       string            `json:"sid"`
+	ConversationID string            `json:"rid"`
+	Text           string            `json:"msg"`
+	SentAtMillis   int64             `json:"tst"`
+	Sequence       int               `json:"seq"`
+	Recalled       bool              `json:"rec"`
+	Mentions       []json.RawMessage `json:"mts"`
+	ContentType    string            `json:"cty"`
+}
+
+// DecodeMessageContent decodes the body of a message received from a chat.
+func DecodeMessageContent(body string) (MessageContent, error) {
+	data, err := base64.StdEncoding.DecodeString(body)
 	if err != nil {
-		return ConversationSummary{}, err
+		return MessageContent{}, fmt.Errorf("decode message body: %w", err)
 	}
+	var content MessageContent
+	// Game clients terminate the JSON like a C string.
+	if err := json.Unmarshal(bytes.TrimRight(data, "\x00"), &content); err != nil {
+		return MessageContent{}, fmt.Errorf("decode message content: %w", err)
+	}
+	return content, nil
+}
 
-	res, err := c.HTTPClient.Do(req)
+// EncodeMessageContent encodes the body of a message. It is the counterpart of
+// [DecodeMessageContent].
+func EncodeMessageContent(content MessageContent) (string, error) {
+	if content.Mentions == nil {
+		content.Mentions = []json.RawMessage{}
+	}
+	data, err := json.Marshal(content)
 	if err != nil {
-		return ConversationSummary{}, err
+		return "", fmt.Errorf("encode message content: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(data), nil
+}
+
+type messagePayload struct {
+	AllowedRecipients []string        `json:"allowedRecipients"`
+	Message           messageBody     `json:"message"`
+	IsReportable      bool            `json:"isReportable"`
+	Metadata          messageMetadata `json:"metadata"`
+}
+
+type messageBody struct {
+	Body string `json:"body"`
+}
+
+type messageMetadata struct {
+	Version      string          `json:"TmV"`
+	Certificate  string          `json:"Pub"`
+	Signature    string          `json:"Sig"`
+	PlatformName consts.Platform `json:"PlfNm"`
+	PlatformID   string          `json:"PlfId"`
+}
+
+func (s *MessageSigner) sign(conversationID, text string, recipients []string) (messagePayload, error) {
+	body, err := EncodeMessageContent(MessageContent{
+		MessageID:      uuid.New().String(),
+		SenderID:       s.AccountID,
+		ConversationID: conversationID,
+		Text:           text,
+		SentAtMillis:   time.Now().UnixMilli(),
+		Sequence:       1,
+		ContentType:    "Persistent",
+	})
+	if err != nil {
+		return messagePayload{}, err
 	}
 
-	var data ConversationSummary
-	if err = request.DecodeResponse(res, &data); err != nil {
-		return ConversationSummary{}, err
-	}
+	// The signature covers the terminating NUL of the body.
+	signature := ed25519.Sign(s.Key, append([]byte(body), 0))
 
-	return data, err
+	return messagePayload{
+		AllowedRecipients: recipients,
+		Message:           messageBody{body},
+		Metadata: messageMetadata{
+			Version:      "2",
+			Certificate:  s.Certificate,
+			Signature:    base64.StdEncoding.EncodeToString(signature),
+			PlatformName: s.Platform,
+			PlatformID:   s.AccountID,
+		},
+	}, nil
+}
+
+// SendMessage sends text to a conversation. recipients lists the account IDs
+// of everyone who may read it, including the sender.
+func (c *Client) SendMessage(ctx context.Context, signer *MessageSigner, conversationID, text string, recipients []string) error {
+	payload, err := signer.sign(conversationID, text, recipients)
+	if err != nil {
+		return err
+	}
+	return request.Exec(ctx, c.HTTPClient, http.MethodPost, consts.EOSService,
+		request.Path("chat/v1/public/_/conversations/%s/messages", conversationID),
+		request.WithQueryParameters(url.Values{"fromAccountId": {signer.AccountID}}),
+		request.WithHeader("X-Epic-Correlation-ID", "EOS-"+uuid.New().String()),
+		request.WithJSONBody(payload))
 }

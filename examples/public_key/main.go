@@ -42,13 +42,16 @@ func main() {
 
 	err = client.Connect(ctx)
 	if err != nil {
-		log.Fatal("Failed to connect to client", err)
+		log.Fatal("Failed to connect to client: ", err)
 	}
 
 	log.Println("Fortgo client connected!")
 
 	if *keyType == "rsa" {
-		rsaKey, _ := rsa.GenerateKey(rand.Reader, 2048)
+		rsaKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			log.Fatal(err)
+		}
 		res, err := client.Services.PublicKey.RegisterKeyRSA(ctx, &rsaKey.PublicKey)
 		if err != nil {
 			log.Fatal(err)
@@ -56,7 +59,10 @@ func main() {
 
 		log.Printf("RSA public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s\n", res.Key, base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(rsaKey)), res.JWT)
 	} else {
-		pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+		pub, priv, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			log.Fatal(err)
+		}
 		res, err := client.Services.PublicKey.RegisterKeyED25519(ctx, pub)
 		if err != nil {
 			log.Fatal(err)

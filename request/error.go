@@ -1,7 +1,13 @@
 package request
 
-import "fmt"
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"net/http"
+)
 
+// EpicGamesRestError is returned for every unsuccessful HTTP response.
 type EpicGamesRestError struct {
 	StatusCode         int            `json:"-"`
 	ErrorCode          string         `json:"errorCode"`
@@ -17,14 +23,16 @@ type EpicGamesRestError struct {
 }
 
 func (e *EpicGamesRestError) Error() string {
-	if e.ErrorCode != "" && e.ErrorMessage != "" {
-		return fmt.Sprintf("%s: %s", e.ErrorCode, e.ErrorMessage)
+	message := cmp.Or(e.ErrorMessage, http.StatusText(e.StatusCode), "unknown error")
+	if e.ErrorCode == "" {
+		return fmt.Sprintf("unexpected HTTP status %d: %s", e.StatusCode, message)
 	}
-	if e.ErrorMessage != "" {
-		return e.ErrorMessage
-	}
-	if e.ErrorCode != "" {
-		return e.ErrorCode
-	}
-	return fmt.Sprintf("epic games rest error (status %d)", e.StatusCode)
+	return e.ErrorCode + ": " + message
+}
+
+// HasErrorCode reports whether err is, or wraps, an [EpicGamesRestError] with
+// the given code. Known codes are listed in the consts package.
+func HasErrorCode(err error, code string) bool {
+	apiErr, ok := errors.AsType[*EpicGamesRestError](err)
+	return ok && apiErr.ErrorCode == code
 }

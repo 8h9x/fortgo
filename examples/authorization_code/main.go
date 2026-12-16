@@ -25,7 +25,7 @@ func main() {
 
 	err = client.Connect(context.Background())
 	if err != nil {
-		log.Fatal("Failed to connect to client", err)
+		log.Fatal("Failed to connect to client: ", err)
 	}
 
 	log.Println("Fortgo client connected!")

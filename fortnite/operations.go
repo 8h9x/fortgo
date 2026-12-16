@@ -1,5 +1,13 @@
 package fortnite
 
+import (
+	"encoding/json"
+	"fmt"
+)
+
+// This file contains the payloads of profile operations. Each is named after its
+// operation, where it is documented.
+
 type AbandonExpeditionPayload struct {
 	ExpeditionID string `json:"expeditionId"`
 }
@@ -158,10 +166,13 @@ type DestroyWorldItemsPayload struct {
 }
 
 type DisassembleWorldItemsPayload struct {
-	TargetItemIdAndQuantityPairs []struct {
-		ItemID   string `json:"itemId"`
-		Quantity int    `json:"quantity"`
-	} `json:"targetItemIdAndQuantityPairs"`
+	TargetItemIDAndQuantityPairs []ItemIDAndQuantity `json:"targetItemIdAndQuantityPairs"`
+}
+
+// ItemIDAndQuantity selects some of a stack of items.
+type ItemIDAndQuantity struct {
+	ItemID   string `json:"itemId"`
+	Quantity int    `json:"quantity"`
 }
 
 type ExchangeBattlePassAdditionalData struct {
@@ -521,4 +532,144 @@ type VerifyRealMoneyPurchasePayload struct {
 	ReceiptID             string `json:"receiptId"`
 	ReceiptInfo           string `json:"receiptInfo"`
 	PurchaseCorrelationID string `json:"purchaseCorrelationId"`
+}
+
+type ActivateDelilahShopTokenPayload struct {
+	TokenTemplateID string `json:"tokenTemplateId"`
+}
+
+type AssignDefenderToLoadoutPayload struct {
+	DefenderID string `json:"defenderId"`
+	LoadoutID  string `json:"loadoutId"`
+	SlotName   string `json:"slotName"` // DefenderSlot1 to DefenderSlot3
+}
+
+type AssignWeaponToDefenderPayload struct {
+	WeaponSchematicID string `json:"weaponSchematicId"`
+	DefenderID        string `json:"defenderId"`
+}
+
+type AthenaTrackQuestsPayload struct {
+	TrackedQuestTemplateIDs []string `json:"trackedQuestTemplateIds"`
+}
+
+type ConvertLegacyAlterationsPayload struct {
+	TargetItemID string `json:"targetItemId"`
+}
+
+// LoadoutType is a section of the modular locker.
+type LoadoutType string
+
+const (
+	LoadoutTypeCharacter   LoadoutType = "CosmeticLoadout:LoadoutSchema_Character"
+	LoadoutTypeEmotes      LoadoutType = "CosmeticLoadout:LoadoutSchema_Emotes"
+	LoadoutTypeWraps       LoadoutType = "CosmeticLoadout:LoadoutSchema_Wraps"
+	LoadoutTypeLobby       LoadoutType = "CosmeticLoadout:LoadoutSchema_Platform"
+	LoadoutTypeInstruments LoadoutType = "CosmeticLoadout:LoadoutSchema_Sparks"
+	LoadoutTypeJamTracks   LoadoutType = "CosmeticLoadout:LoadoutSchema_Jam"
+	LoadoutTypeVehicle     LoadoutType = "CosmeticLoadout:LoadoutSchema_Vehicle"
+)
+
+// ModularCosmeticLoadoutPresetPayload is the payload of both
+// DeleteModularCosmeticLoadout and EquipModularCosmeticLoadoutPreset.
+type ModularCosmeticLoadoutPresetPayload struct {
+	LoadoutType LoadoutType `json:"loadoutType"`
+	PresetID    int         `json:"presetId"`
+}
+
+// LoadoutCustomization is a style of an equipped cosmetic.
+type LoadoutCustomization struct {
+	ChannelTag string `json:"channel_tag"`
+	VariantTag string `json:"variant_tag"`
+}
+
+// LoadoutSlot is a slot of a preset. It is empty if EquippedItem is.
+type LoadoutSlot struct {
+	SlotTemplate      string                 `json:"slot_template"`
+	EquippedItem      string                 `json:"equipped_item,omitempty"`
+	CustomizationInfo []LoadoutCustomization `json:"customization_info,omitempty"`
+}
+
+// LoadoutData is the content of a preset.
+type LoadoutData struct {
+	Slots       []LoadoutSlot `json:"slots"`
+	DisplayName string        `json:"display_name,omitempty"`
+}
+
+type PutModularCosmeticLoadoutPayload struct {
+	LoadoutType LoadoutType
+	PresetID    int
+	LoadoutData LoadoutData
+}
+
+// encodedLoadoutPayload is how a [PutModularCosmeticLoadoutPayload] is sent: its
+// LoadoutData is a string that contains JSON.
+type encodedLoadoutPayload struct {
+	LoadoutType LoadoutType `json:"loadoutType"`
+	PresetID    int         `json:"presetId"`
+	LoadoutData string      `json:"loadoutData"`
+}
+
+// MarshalJSON implements [json.Marshaler].
+func (p PutModularCosmeticLoadoutPayload) MarshalJSON() ([]byte, error) {
+	data, err := json.Marshal(p.LoadoutData)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(encodedLoadoutPayload{p.LoadoutType, p.PresetID, string(data)})
+}
+
+// UnmarshalJSON implements [json.Unmarshaler].
+func (p *PutModularCosmeticLoadoutPayload) UnmarshalJSON(data []byte) error {
+	var encoded encodedLoadoutPayload
+	if err := json.Unmarshal(data, &encoded); err != nil {
+		return err
+	}
+	decoded := PutModularCosmeticLoadoutPayload{LoadoutType: encoded.LoadoutType, PresetID: encoded.PresetID}
+	if err := json.Unmarshal([]byte(encoded.LoadoutData), &decoded.LoadoutData); err != nil {
+		return fmt.Errorf("decode loadoutData: %w", err)
+	}
+	*p = decoded
+	return nil
+}
+
+type ExchangeGameCurrencyForSeasonPassOfferPayload struct {
+	OfferItemIDList      []string       `json:"offerItemIdList"`
+	SeasonPassTemplateID string         `json:"seasonPassTemplateId"`
+	AdditionalData       map[string]any `json:"additionalData,omitempty"`
+}
+
+type ExecuteTerminalCommandPayload struct {
+	Command string `json:"command"`
+}
+
+type RedeemResearchTokenPayload struct {
+	Index int `json:"index"`
+}
+
+type SetActiveArchetypePayload struct {
+	ArchetypeGroup string `json:"archetypeGroup"` // such as CosmeticArchetype:LoadoutArchetype_Vehicles
+	Archetype      string `json:"archetype"`      // such as Vehicle.Archetype.SUV
+}
+
+type SetFactionChoicePayload struct {
+	FactionTokenTemplateID string `json:"factionTokenTemplateId"`
+}
+
+type SetGameplayStatsPayload struct {
+	GameplayStats []NamedStat `json:"gameplayStats"`
+}
+
+type SetLoadoutShuffleEnabledPayload struct {
+	LoadoutType LoadoutType `json:"loadoutType"`
+	Enabled     bool        `json:"bEnabled"`
+}
+
+type SetPartyAssistQuestPayload struct {
+	QuestID string `json:"questToPinAsPartyAssist"` // empty to unset
+}
+
+type SetSeasonPassAutoClaimPayload struct {
+	SeasonIDs []string `json:"seasonIds"` // br, figment, musicpass or juno
+	Enabled   bool     `json:"bEnabled"`
 }
