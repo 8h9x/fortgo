@@ -21,6 +21,9 @@ import (
 // ConversationTypeDM is the type of conversations between two friends.
 const ConversationTypeDM = "dm"
 
+// ConversationTypeParty is the type of the conversation of an EOS party.
+const ConversationTypeParty = "epic_party"
+
 // PartyConversationID returns the ID of the conversation of an EOS party.
 func PartyConversationID(partyID string) string {
 	return "ep-" + partyID
@@ -139,7 +142,7 @@ type messageMetadata struct {
 	PlatformID   string          `json:"PlfId"`
 }
 
-func (s *MessageSigner) sign(conversationID, text string, recipients []string) (messagePayload, error) {
+func (s *MessageSigner) sign(conversationID, text string, recipients []string, reportable bool) (messagePayload, error) {
 	if s == nil {
 		return messagePayload{}, errors.New("eos: message signer is required")
 	}
@@ -168,6 +171,7 @@ func (s *MessageSigner) sign(conversationID, text string, recipients []string) (
 	return messagePayload{
 		AllowedRecipients: recipients,
 		Message:           messageBody{Body: body},
+		IsReportable:      reportable,
 		Metadata: messageMetadata{
 			Version:      "2",
 			Certificate:  s.Certificate,
@@ -179,9 +183,11 @@ func (s *MessageSigner) sign(conversationID, text string, recipients []string) (
 }
 
 // SendMessage sends text to a conversation. recipients lists the account IDs
-// of everyone who may read it, including the sender.
-func (c *Client) SendMessage(ctx context.Context, signer *MessageSigner, conversationID, text string, recipients []string) error {
-	payload, err := signer.sign(conversationID, text, recipients)
+// of everyone who may read it. reportable must match the conversation, see
+// [Conversation], or the message is rejected with
+// [consts.ErrorSocialChatIsReportableMismatch].
+func (c *Client) SendMessage(ctx context.Context, signer *MessageSigner, conversationID, text string, recipients []string, reportable bool) error {
+	payload, err := signer.sign(conversationID, text, recipients, reportable)
 	if err != nil {
 		return err
 	}

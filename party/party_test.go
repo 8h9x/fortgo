@@ -1,10 +1,6 @@
 package party
 
-import (
-	"testing"
-
-	"github.com/8h9x/fortgo/consts"
-)
+import "testing"
 
 func TestLobbyAndBuildIDs(t *testing.T) {
 	lobbyID := LobbyID("party1", "35235494")
@@ -30,34 +26,6 @@ func TestLobbyAndBuildIDs(t *testing.T) {
 		if got := BuildID(input); got != want {
 			t.Errorf("BuildID(%q) = %q, want %q", input, got, want)
 		}
-	}
-}
-
-func TestDefaultMeta(t *testing.T) {
-	p1 := DefaultPartyMeta()
-	p2 := DefaultPartyMeta()
-	if len(p1) == 0 {
-		t.Fatal("DefaultPartyMeta returned empty map")
-	}
-	p1["mutated"] = "yes"
-	if _, ok := p2["mutated"]; ok {
-		t.Error("DefaultPartyMeta returned shared map")
-	}
-
-	m1, err := DefaultMemberMeta(consts.PlatformWindows)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if m1["Default:PlatformData_j"] == "" {
-		t.Error("missing PlatformData_j")
-	}
-	m2, err := DefaultMemberMeta(consts.PlatformPlaystationNetwork)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m1["mutated"] = "yes"
-	if _, ok := m2["mutated"]; ok {
-		t.Error("DefaultMemberMeta returned shared map")
 	}
 }
 

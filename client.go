@@ -277,6 +277,7 @@ func (c *Client) Disconnect(ctx context.Context) error {
 	// Cancel anything triggered by events arriving before connections closed.
 	c.cancelBackground()
 	c.presence.clear()
+	c.party.member.clear()
 	c.signer.clear()
 
 	// There is no need to log in only to log out again.

@@ -27,12 +27,17 @@ type ClientParty struct {
 	party.Party
 }
 
-// Party returns the current party of the account, or [ErrNoParty].
+// Party returns the current party of the account, or [ErrNoParty]. If the client
+// is creating, joining or leaving one, it waits until that is done.
 func (c *Client) Party(ctx context.Context) (*ClientParty, error) {
 	accountID, err := c.accountID(ctx)
 	if err != nil {
 		return nil, err
 	}
+	// Members are announced before the lobby exists, so listeners may call this
+	// while the party is still being created.
+	c.party.mu.Lock()
+	defer c.party.mu.Unlock()
 	state, err := c.Services.Party.GetUser(ctx, accountID)
 	if err != nil {
 		return nil, err
@@ -152,19 +157,97 @@ func (p *ClientParty) update(ctx context.Context, config *party.Config, meta par
 
 // UpdateMemberMeta changes metadata of the account's own member.
 func (p *ClientParty) UpdateMemberMeta(ctx context.Context, update party.MetaUpdate) error {
-	var self *party.Member
-	err := p.retryIfStale(ctx, func() error {
-		if self = p.self(); self == nil {
-			return ErrNoParty
-		}
-		return p.client.Services.Party.UpdateMember(ctx, p.ID, p.accountID, self.Revision, update)
+	return p.retryIfStale(ctx, func() error {
+		return p.updateMemberMeta(ctx, update)
 	})
-	if err != nil {
+}
+
+// updateMemberMeta is [ClientParty.UpdateMemberMeta] without retrying.
+func (p *ClientParty) updateMemberMeta(ctx context.Context, update party.MetaUpdate) error {
+	self := p.self()
+	if self == nil {
+		return ErrNoParty
+	}
+	if err := p.client.Services.Party.UpdateMember(ctx, p.ID, p.accountID, self.Revision, update); err != nil {
 		return err
 	}
 	self.Meta = applyMeta(self.Meta, update)
 	self.Revision++
 	return nil
+}
+
+// editMemberMeta sends what edit changes about the metadata of the account's own
+// member, if anything, and returns it.
+func (p *ClientParty) editMemberMeta(ctx context.Context, edit func(party.Meta) error) (party.Meta, error) {
+	var changed party.Meta
+	err := p.retryIfStale(ctx, func() error {
+		self := p.self()
+		if self == nil {
+			return ErrNoParty
+		}
+		changed = applyMeta(self.Meta, party.MetaUpdate{}) // a copy
+		if err := edit(changed); err != nil {
+			return err
+		}
+		maps.DeleteFunc(changed, func(key, value string) bool {
+			old, ok := self.Meta[key]
+			return ok && old == value
+		})
+		if len(changed) == 0 {
+			return nil
+		}
+		return p.updateMemberMeta(ctx, party.MetaUpdate{Update: changed})
+	})
+	return changed, err
+}
+
+// SetOutfit changes the outfit of the account. id is the part of its template ID
+// behind the colon, such as "CID_028_Athena_Commando_F". variants are the
+// indexes of the selected styles, one for each channel of the outfit. It also
+// applies to parties that are created or joined later, until
+// [Client.Disconnect] is called.
+func (p *ClientParty) SetOutfit(ctx context.Context, id string, variants ...int) error {
+	changed, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetOutfit(id, variants...) })
+	if err != nil {
+		return err
+	}
+	p.client.party.member.remember(changed)
+	return nil
+}
+
+// SetLevel changes the level that is displayed for the account. Like the outfit,
+// it also applies to later parties.
+func (p *ClientParty) SetLevel(ctx context.Context, level int) error {
+	changed, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetLevel(level) })
+	if err != nil {
+		return err
+	}
+	p.client.party.member.remember(changed)
+	return nil
+}
+
+// SetReady changes whether the account is ready to play.
+func (p *ClientParty) SetReady(ctx context.Context, ready bool) error {
+	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetReady(ready) })
+	return err
+}
+
+// SetEmote performs an emote until [ClientParty.StopEmote] is called. id is the
+// part of its template ID behind the colon, such as "EID_Floss", or the path of
+// an asset for emotes that are not next to the others in the game files.
+func (p *ClientParty) SetEmote(ctx context.Context, id string) error {
+	// Games only notice a new emote once the previous one ended.
+	if err := p.StopEmote(ctx); err != nil {
+		return err
+	}
+	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetEmote(id) })
+	return err
+}
+
+// StopEmote ends the current emote, if any.
+func (p *ClientParty) StopEmote(ctx context.Context) error {
+	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetEmote("") })
+	return err
 }
 
 func (p *ClientParty) self() *party.Member {
@@ -202,16 +285,30 @@ func applyMeta(meta party.Meta, update party.MetaUpdate) party.Meta {
 	return result
 }
 
-// SendMessage sends a chat message to all members.
+// SendMessage sends a chat message to all other members. There is no chat while
+// the account is the only member.
 func (p *ClientParty) SendMessage(ctx context.Context, text string) error {
 	signer, err := p.client.messageSigner(ctx)
 	if err != nil {
 		return err
 	}
-	recipients := make([]string, len(p.Members))
-	for i, m := range p.Members {
-		recipients[i] = m.AccountID
+	var recipients []string
+	for _, m := range p.Members {
+		if m.AccountID != p.accountID {
+			recipients = append(recipients, m.AccountID)
+		}
 	}
 	conversationID := eos.PartyConversationID(party.EOSPartyID(p.ID))
-	return p.client.Services.EOS.SendMessage(ctx, signer, conversationID, text, recipients)
+	send := func(reportable bool) error {
+		return p.client.Services.EOS.SendMessage(ctx, signer, conversationID, text, recipients, reportable)
+	}
+
+	reportable := p.client.party.chatReportable.Load()
+	err = send(reportable)
+	if request.HasErrorCode(err, consts.ErrorSocialChatIsReportableMismatch) {
+		if err = send(!reportable); err == nil {
+			p.client.party.chatReportable.Store(!reportable)
+		}
+	}
+	return err
 }

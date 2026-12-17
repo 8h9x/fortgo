@@ -41,10 +41,10 @@ func TestAuthNilGuards(t *testing.T) {
 
 func TestSendMessageSignerGuards(t *testing.T) {
 	c := New(http.DefaultClient)
-	if err := c.SendMessage(t.Context(), nil, "conv", "hi", nil); err == nil {
+	if err := c.SendMessage(t.Context(), nil, "conv", "hi", nil, false); err == nil {
 		t.Error("SendMessage with nil signer did not fail")
 	}
-	if err := c.SendMessage(t.Context(), &MessageSigner{Key: ed25519.PrivateKey("short")}, "conv", "hi", nil); err == nil {
+	if err := c.SendMessage(t.Context(), &MessageSigner{Key: ed25519.PrivateKey("short")}, "conv", "hi", nil, false); err == nil {
 		t.Error("SendMessage with invalid key length did not fail")
 	}
 }

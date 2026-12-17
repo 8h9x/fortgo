@@ -69,5 +69,5 @@ func (c *Client) SendWhisper(ctx context.Context, friendID, text string) error {
 	if err != nil {
 		return fmt.Errorf("get conversation: %w", err)
 	}
-	return c.Services.EOS.SendMessage(ctx, signer, conversation.ConversationID, text, members)
+	return c.Services.EOS.SendMessage(ctx, signer, conversation.ConversationID, text, members, conversation.IsReportable)
 }

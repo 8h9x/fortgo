@@ -22,6 +22,7 @@ const (
 	MetaPrivacySettings    = "Default:PrivacySettings_j"
 	MetaSquadInformation   = "Default:SquadInformation_j"
 	MetaLeaderData         = "Default:LeaderData_j"
+	MetaPartyState         = "Default:PartyState_s"
 
 	metaInvitePermission   = "urn:epic:cfg:invite-perm_s"
 	metaAcceptingMembers   = "urn:epic:cfg:accepting-members_b"

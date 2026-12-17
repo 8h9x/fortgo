@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -153,9 +155,15 @@ func (f *fakeParties) register(t *testing.T, epic *fakeEpic) {
 		return http.StatusNoContent, ""
 	})
 	handle("PATCH "+lobbies+"parties/{lobby}/members/me/meta", func(_ *http.Request, body string) (int, string) {
-		var update party.MetaUpdate
+		var update struct {
+			Revision int `json:"revision"`
+			party.MetaUpdate
+		}
 		decode(body, &update)
-		f.lobby.Members[0].Meta = applyMeta(f.lobby.Members[0].Meta, update)
+		if update.Revision != f.lobby.Members[0].Revision {
+			return http.StatusConflict, `{"errorCode": "errors.com.epicgames.social.party.stale_revision"}`
+		}
+		f.lobby.Members[0].Meta = applyMeta(f.lobby.Members[0].Meta, update.MetaUpdate)
 		f.lobby.Members[0].Revision++
 		return http.StatusNoContent, ""
 	})
@@ -204,6 +212,24 @@ next:
 	}
 }
 
+// waitForPartyUpdates waits until everything caused by events so far is done.
+func waitForPartyUpdates(t *testing.T, client *Client) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		client.party.updateMu.Lock()
+		running := client.party.updateRunning
+		client.party.updateMu.Unlock()
+		if !running {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for party updates")
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
 func TestWithParty(t *testing.T) {
 	client, parties, published := newPartyClient(t, WithParty(PartyConfig{MaxSize: 4}))
 	if err := client.Connect(t.Context()); err != nil {
@@ -221,8 +247,16 @@ func TestWithParty(t *testing.T) {
 	if p.Meta["Default:RegionId_s"] != "NAE" || p.Meta["Default:PartyState_s"] != "BattleRoyaleView" {
 		t.Errorf("meta = %v", p.Meta)
 	}
-	if p.Members[0].Meta["Default:MpLoadout1_j"] == "" {
-		t.Error("member has no cosmetics")
+	// Nothing is sent that is not needed, as it may break with game updates.
+	if len(p.Members[0].Meta) != 0 {
+		t.Errorf("member meta = %v", p.Members[0].Meta)
+	}
+	wantKeys := []string{
+		party.MetaLeaderData, party.MetaPartyState, party.MetaPrivacySettings, "Default:RegionId_s", party.MetaSquadInformation,
+		"urn:epic:cfg:accepting-members_b", party.MetaBuildID, "urn:epic:cfg:invite-perm_s", party.MetaPresencePermission,
+	}
+	if keys := slices.Sorted(maps.Keys(p.Meta)); !slices.Equal(keys, wantKeys) {
+		t.Errorf("party meta = %v, want %v", keys, wantKeys)
 	}
 
 	// A friend joins.
@@ -302,6 +336,7 @@ func TestJoinParty(t *testing.T) {
 	waitForPresence(t, published, `"value":"Lobby - 2 / 4"`, `\"p\":\"other-123-default\"`)
 
 	// The connection was lost and is associated with the party again.
+	waitForPartyUpdates(t, client)
 	parties.mu.Lock()
 	before := parties.connected
 	parties.mu.Unlock()
@@ -324,5 +359,141 @@ func TestJoinParty(t *testing.T) {
 	defer parties.mu.Unlock()
 	if parties.social != nil {
 		t.Errorf("EOS party = %+v", parties.social)
+	}
+}
+
+func TestPartyMember(t *testing.T) {
+	client, parties, _ := newPartyClient(t)
+	if err := client.Connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p, err := client.CreateParty(t.Context(), PartyConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Someone else changed the member meanwhile, which must not be reverted.
+	parties.mu.Lock()
+	parties.lobby.Members[0].Revision++
+	parties.lobby.Members[0].Meta = party.Meta{
+		"Default:BattlePassInfo_j": `{"BattlePassInfo":{"bHasPurchasedPass":true,"passLevel":1}}`,
+		"Default:MpLoadout1_j":     `{"MpLoadout1":{"s":{"ac":{"i":"Old","v":[]},"ap":{"i":"DefaultPickaxe","v":[]}}}}`,
+	}
+	parties.mu.Unlock()
+
+	for _, err := range []error{
+		p.SetLevel(t.Context(), 200),
+		p.SetOutfit(t.Context(), "CID_Test", 0, 2),
+		p.SetReady(t.Context(), true),
+		p.SetEmote(t.Context(), "EID_Floss"),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(want map[string]string) {
+		t.Helper()
+		parties.mu.Lock()
+		defer parties.mu.Unlock()
+		for key, part := range want {
+			if got := parties.lobby.Members[0].Meta[key]; !strings.Contains(got, part) {
+				t.Errorf("%s = %s, want it to contain %s", key, got, part)
+			}
+		}
+	}
+	check(map[string]string{
+		"Default:BattlePassInfo_j":  `{"BattlePassInfo":{"bHasPurchasedPass":true,"passLevel":200}}`,
+		"Default:MpLoadout1_j":      `"ac":{"i":"CID_Test","v":["0","2"]}`,
+		"Default:MatchmakingInfo_j": `"readyStatus":"Ready"`,
+		"Default:FrontendEmote_j":   `{"FrontendEmote":{"emoteSection":-2,"pickable":"/BRCosmetics/Athena/Items/Cosmetics/Dances/EID_Floss.EID_Floss"}}`,
+	})
+	if err := p.StopEmote(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check(map[string]string{
+		"Default:FrontendEmote_j": `"pickable":"None"`,
+		"Default:MpLoadout1_j":    `"ap":{"i":"DefaultPickaxe"`,
+	})
+
+	// The outfit and level are kept in other parties, but nothing else is.
+	if _, err := client.CreateParty(t.Context(), PartyConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	check(map[string]string{
+		"Default:BattlePassInfo_j": `"passLevel":200`,
+		"Default:MpLoadout1_j":     `"i":"CID_Test"`,
+	})
+	parties.mu.Lock()
+	defer parties.mu.Unlock()
+	if meta := parties.lobby.Members[0].Meta; len(meta) != 2 {
+		t.Errorf("member meta = %v", meta)
+	}
+}
+
+// Members of a new party are announced before its lobby exists.
+func TestPartyWaitsUntilCreated(t *testing.T) {
+	client, parties, _ := newPartyClient(t)
+
+	client.party.mu.Lock() // as if it is being created
+	result := make(chan error, 1)
+	go func() {
+		_, err := client.Party(t.Context())
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		t.Errorf("did not wait: %v", err)
+		result <- err
+	case <-time.After(50 * time.Millisecond):
+	}
+	parties.mu.Lock()
+	parties.lobby = &party.Party{ID: "party1-123-default"}
+	parties.mu.Unlock()
+	client.party.mu.Unlock()
+
+	if err := <-result; err != nil {
+		t.Error(err)
+	}
+}
+
+func TestPartySendMessage(t *testing.T) {
+	client, epic := newTestClient(t)
+	var sent []bool
+	epic.handle("POST /publickey/v2/publickey/", func(*http.Request, string) (int, string) {
+		return http.StatusOK, `{"jwt": "jwt", "expiration": "9999-12-31T23:59:59.999Z"}`
+	})
+	epic.handle("POST /epic/chat/v1/public/_/conversations/ep-party1/messages", func(_ *http.Request, body string) (int, string) {
+		var payload struct {
+			AllowedRecipients []string `json:"allowedRecipients"`
+			IsReportable      bool     `json:"isReportable"`
+		}
+		if err := json.Unmarshal([]byte(body), &payload); err != nil || !slices.Equal(payload.AllowedRecipients, []string{"friend"}) {
+			t.Errorf("message = %s, %v", body, err)
+		}
+		sent = append(sent, payload.IsReportable)
+		if !payload.IsReportable {
+			return http.StatusConflict, `{"errorCode": "errors.com.epicgames.social.chat.is_reportable_mismatch"}`
+		}
+		return http.StatusNoContent, ""
+	})
+	client.Services.EOS.HTTPClient = client.config.httpClient
+
+	p := &ClientParty{client, "me", party.Party{
+		ID:      "party1-123-default",
+		Members: []party.Member{{AccountID: "me"}, {AccountID: "friend"}},
+	}}
+	// Only the first message is rejected, after which the flag is known.
+	for range 2 {
+		if err := p.SendMessage(t.Context(), "hi"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The service may also tell what it expects.
+	client.dispatch(&stomp.ConversationMembersJoined{Type: eos.ConversationTypeParty, Reportable: false})
+	if err := p.SendMessage(t.Context(), "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []bool{false, true, true, false, true}; !slices.Equal(sent, want) {
+		t.Errorf("sent = %v, want %v", sent, want)
 	}
 }

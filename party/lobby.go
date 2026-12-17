@@ -1,16 +1,10 @@
 package party
 
 import (
-	"bytes"
 	"context"
-	_ "embed"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"maps"
 	"net/http"
 	"strings"
-	"sync"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/request"
@@ -61,66 +55,6 @@ func (c *Client) JoinLobby(ctx context.Context, lobbyID, accountID string, paylo
 		return Party{}, errors.New("party: response does not contain a lobby")
 	}
 	return lobby, err
-}
-
-var (
-	//go:embed default_party_meta.json
-	defaultPartyMeta []byte
-	//go:embed default_member_meta.json
-	defaultMemberMeta []byte
-
-	parsedDefaultPartyMeta  = sync.OnceValue(func() Meta { return decodeDefaultMeta(defaultPartyMeta) })
-	parsedDefaultMemberMeta = sync.OnceValue(func() Meta { return decodeDefaultMeta(defaultMemberMeta) })
-)
-
-// DefaultPartyMeta returns the metadata of a lobby in which nothing has been
-// changed yet.
-func DefaultPartyMeta() Meta {
-	return maps.Clone(parsedDefaultPartyMeta())
-}
-
-// DefaultMemberMeta returns the metadata of a member with default cosmetics.
-// Without it, the member is not displayed properly.
-func DefaultMemberMeta(platform consts.Platform) (Meta, error) {
-	meta := maps.Clone(parsedDefaultMemberMeta())
-	err := meta.SetJSON("Default:PlatformData_j", map[string]any{
-		"PlatformData": map[string]any{
-			"platform": map[string]any{
-				"platformDescription": map[string]any{
-					"name":                platform,
-					"platformType":        "DESKTOP",
-					"onlineSubsystem":     "None",
-					"sessionType":         "",
-					"externalAccountType": "",
-					"crossplayPool":       "DESKTOP",
-				},
-			},
-			"uniqueId":  "INVALID",
-			"sessionId": "",
-		},
-	})
-	return meta, err
-}
-
-// decodeDefaultMeta decodes an embedded file, in which values that are JSON are
-// not encoded as strings to keep it readable.
-func decodeDefaultMeta(data []byte) Meta {
-	var values map[string]json.RawMessage
-	if err := json.Unmarshal(data, &values); err != nil {
-		panic(fmt.Sprintf("party: invalid default metadata: %v", err))
-	}
-	meta := make(Meta, len(values))
-	for key, value := range values {
-		var s string
-		if len(value) > 0 && value[0] == '"' && json.Unmarshal(value, &s) == nil {
-			meta[key] = s
-			continue
-		}
-		var compact bytes.Buffer
-		_ = json.Compact(&compact, value) // was decoded, so it is valid
-		meta[key] = compact.String()
-	}
-	return meta
 }
 
 type squadAssignment struct {

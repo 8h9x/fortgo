@@ -130,4 +130,19 @@ client := fortgo.NewClient(
 
 Use `CreateParty` or `JoinParty` to do so at any other time, and the `SetPrivacy` method of the party to change who can join. Requests to join are received as `*stomp.PartyJoinRequestCreated` and accepted by inviting the account.
 
+The party also has methods for the chat and for how the account appears in the lobby:
+
+```go
+p, err := client.Party(ctx)
+err = p.SendMessage(ctx, "Hello!")
+err = p.SetOutfit(ctx, "CID_028_Athena_Commando_F")
+err = p.SetLevel(ctx, 200)
+err = p.SetReady(ctx, true)
+err = p.SetEmote(ctx, "EID_Floss") // until StopEmote is called
+```
+
+The outfit and level are kept if the account enters another party. Use `UpdateMemberMeta` to change anything else.
+
+Unlike the game, the client only sends the metadata that is needed for others to join and what is set using these methods, so there are no defaults that have to be kept up to date with the game. Call `SetOutfit` to choose how the account looks.
+
 See [`examples`](examples) for complete programs. For a more complete example, see [Blast](https://github.com/8h9x/BlastBot)

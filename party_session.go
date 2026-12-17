@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/8h9x/fortgo/consts"
@@ -47,6 +48,11 @@ type partyState struct {
 	keep    bool               // whether to create another party if there is none
 	stop    context.CancelFunc // ends maintainParty, nil if it is not running
 
+	member memberState
+	// chatReportable is what the chat most likely expects of messages. It is
+	// corrected if a message is rejected.
+	chatReportable atomic.Bool
+
 	// updateMu coalesces event-driven refreshes so bursts do not spawn
 	// unbounded goroutines.
 	updateMu        sync.Mutex
@@ -55,6 +61,32 @@ type partyState struct {
 	updateReconnect bool
 	updatePartyID   string
 	updateCtx       context.Context
+}
+
+// memberState holds the metadata that is kept when entering another party.
+type memberState struct {
+	mu   sync.Mutex
+	meta party.Meta
+}
+
+func (s *memberState) remember(changed party.Meta) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.meta = applyMeta(s.meta, party.MetaUpdate{Update: changed})
+}
+
+// apply adds the metadata to meta.
+func (s *memberState) apply(meta party.Meta) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.Copy(meta, s.meta)
+	return nil
+}
+
+func (s *memberState) clear() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.meta = nil
 }
 
 // CreateParty creates a party and leaves the current one, if any. This requires
@@ -190,11 +222,7 @@ func (c *Client) enterParty(ctx context.Context, partyID string, config PartyCon
 			return nil, fmt.Errorf("set party metadata: %w", err)
 		}
 	}
-	memberMeta, err := party.DefaultMemberMeta(c.config.platform)
-	if err != nil {
-		return nil, err
-	}
-	if err := p.UpdateMemberMeta(ctx, party.MetaUpdate{Update: memberMeta}); err != nil {
+	if _, err := p.editMemberMeta(ctx, c.party.member.apply); err != nil {
 		return nil, fmt.Errorf("set member metadata: %w", err)
 	}
 
@@ -209,12 +237,11 @@ func (c *Client) enterParty(ctx context.Context, partyID string, config PartyCon
 	return p, nil
 }
 
-// initialize sets the metadata of a lobby that was just created.
+// initialize sets the metadata of a lobby that was just created. Games send much
+// more, but that changes with their updates. Hence this is limited to what
+// determines who can join and where members are displayed.
 func (p *ClientParty) initialize(ctx context.Context, config party.Config, privacy party.MetaUpdate) error {
-	meta := party.DefaultPartyMeta()
-	for key := range p.Meta {
-		delete(meta, key) // was set by the service
-	}
+	meta := party.Meta{party.MetaPartyState: "BattleRoyaleView"}
 	maps.Copy(meta, privacy.Update)
 	if err := meta.SetSquadAssignments([]string{p.accountID}); err != nil {
 		return err
@@ -515,6 +542,10 @@ func (c *Client) handlePartyEvent(event events.Event) {
 	switch e := event.(type) {
 	case *stomp.Connected, *xmpp.Connected:
 		c.schedulePartyUpdate("", true)
+	case *stomp.ConversationMembersJoined:
+		if e.Type == eos.ConversationTypeParty {
+			c.party.chatReportable.Store(e.Reportable)
+		}
 	case *stomp.PartyUpdated:
 		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberJoined:
