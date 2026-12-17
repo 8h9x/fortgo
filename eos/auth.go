@@ -29,15 +29,19 @@ func (c *Client) CreateDeviceCode(ctx context.Context, clientToken Token) (GetDe
 		request.WithFormBody(url.Values{"prompt": {"login"}}))
 }
 
+func cloneGrant(tokenGrant auth.TokenGrant) url.Values {
+	if tokenGrant == nil {
+		return url.Values{}
+	}
+	return tokenGrant.Clone()
+}
+
 // GetToken exchanges tokenGrant for a token.
 func (c *Client) GetToken(ctx context.Context, authClient *auth.AuthClient, tokenGrant auth.TokenGrant, scope ...string) (Token, error) {
 	if authClient == nil {
 		return Token{}, errors.New("eos: auth client is required")
 	}
-	form := url.Values{}
-	if tokenGrant != nil {
-		form = tokenGrant.Clone()
-	}
+	form := cloneGrant(tokenGrant)
 	if len(scope) > 0 {
 		form.Set("scope", strings.Join(scope, " "))
 	}
@@ -57,10 +61,7 @@ func (c *Client) GetDeploymentToken(ctx context.Context, authClient *auth.AuthCl
 	if authClient == nil {
 		return Token{}, errors.New("eos: auth client is required")
 	}
-	form := url.Values{}
-	if tokenGrant != nil {
-		form = tokenGrant.Clone()
-	}
+	form := cloneGrant(tokenGrant)
 	form.Set("token_type", string(auth.TokenTypeEpicID))
 	form.Set("deployment_id", deploymentID)
 	return c.postToken(ctx, authClient, form)

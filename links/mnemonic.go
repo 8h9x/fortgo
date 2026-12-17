@@ -54,6 +54,7 @@ func (c *Client) GetMnemonicVersions(ctx context.Context, namespace Namespace, m
 }
 
 // GetRelatedMnemonics returns a mnemonic together with its parents and children.
+// Use [LatestVersion] for the currently active version.
 func (c *Client) GetRelatedMnemonics(ctx context.Context, namespace Namespace, mnemonic string, version int) (GetRelatedMnemonicsResponse, error) {
 	return request.Do[GetRelatedMnemonicsResponse](ctx, c.HTTPClient, http.MethodGet, consts.LinksService,
 		request.Path("links/api/%s/mnemonic/%s/related", string(namespace), mnemonic),
@@ -63,8 +64,8 @@ func (c *Client) GetRelatedMnemonics(ctx context.Context, namespace Namespace, m
 // GetMnemonicInfoBulk returns several mnemonics at once. If ignoreFailures is
 // set, unknown mnemonics are omitted instead of failing the request.
 func (c *Client) GetMnemonicInfoBulk(ctx context.Context, namespace Namespace, mnemonics []GetMnemonicInfoBulkPayload, ignoreFailures bool) ([]MnemonicData, error) {
-	if mnemonics == nil {
-		mnemonics = []GetMnemonicInfoBulkPayload{}
+	if len(mnemonics) == 0 {
+		return nil, nil
 	}
 	query := url.Values{}
 	if ignoreFailures {

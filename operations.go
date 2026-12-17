@@ -419,7 +419,7 @@ func (c *Client) RefundMtxPurchase(ctx context.Context, payload fortnite.RefundM
 	return c.ProfileOperation(ctx, "RefundMtxPurchase", fortnite.ProfileCommonCore, payload)
 }
 
-// RemoveGiftBox removes gift boxes.
+// RemoveGiftBox removes gift boxes from any profile.
 func (c *Client) RemoveGiftBox(ctx context.Context, profileID mcp.ProfileID, giftBoxItemIDs []string) (mcp.Response, error) {
 	return c.ProfileOperation(ctx, "RemoveGiftBox", profileID, fortnite.RemoveGiftBoxPayload{GiftBoxItemIDs: giftBoxItemIDs})
 }

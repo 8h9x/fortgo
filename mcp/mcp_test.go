@@ -279,4 +279,49 @@ func TestApplyEdgeCases(t *testing.T) {
 	if data, err := json.Marshal(Item{TemplateID: "T:n"}); err != nil || string(data) != `{"templateId":"T:n","attributes":{},"quantity":0}` {
 		t.Errorf("Item marshal = %s, %v", data, err)
 	}
+
+	// Notification.UnmarshalJSON on null is a no-op, and differently cased common fields do not duplicate.
+	n := Notification{Type: "keep", Primary: true}
+	if err := json.Unmarshal([]byte("null"), &n); err != nil || n.Type != "keep" || !n.Primary {
+		t.Errorf("unmarshal null notification = %+v, %v", n, err)
+	}
+	var cased Notification
+	if err := json.Unmarshal([]byte(`{"TYPE":"questClaim","PRIMARY":true,"questId":"q1"}`), &cased); err != nil {
+		t.Fatalf("unmarshal cased notification: %v", err)
+	}
+	if data, err := json.Marshal(cased); err != nil || string(data) != `{"primary":true,"questId":"q1","type":"questClaim"}` {
+		t.Errorf("marshaled cased notification = %s, %v", data, err)
+	}
+
+	// Profile.Clone and ChangeItemAdded deep-clone json.RawMessage slices.
+	raw := json.RawMessage(`"orig"`)
+	orig := &Profile{
+		ProfileID: "athena",
+		Revision:  1,
+		Stats:     Stats{Attributes: Attributes{"k": raw}},
+		Items:     map[string]Item{"i1": {TemplateID: "T:1", Attributes: Attributes{"a": json.RawMessage(`"v1"`)}}},
+	}
+	cloned := orig.Clone()
+	cloned.Stats.Attributes["k"][1] = 'X'
+	cloned.Items["i1"].Attributes["a"][1] = 'Y'
+	if string(orig.Stats.Attributes["k"]) != `"orig"` || string(orig.Items["i1"].Attributes["a"]) != `"v1"` {
+		t.Errorf("mutating clone affected original: stats=%s item=%s", orig.Stats.Attributes["k"], orig.Items["i1"].Attributes["a"])
+	}
+	addedRaw := json.RawMessage(`"added"`)
+	if err := orig.Apply(Update{
+		ProfileID:    "athena",
+		BaseRevision: 1,
+		Revision:     2,
+		Changes: []Change{{
+			Type:   ChangeItemAdded,
+			ItemID: "i2",
+			Item:   &Item{TemplateID: "T:2", Attributes: Attributes{"b": addedRaw}},
+		}},
+	}); err != nil {
+		t.Fatalf("Apply itemAdded: %v", err)
+	}
+	addedRaw[1] = 'Z'
+	if string(orig.Items["i2"].Attributes["b"]) != `"added"` {
+		t.Errorf("mutating source change affected profile: %s", orig.Items["i2"].Attributes["b"])
+	}
 }

@@ -56,6 +56,11 @@ func main() {
 	if err != nil {
 		log.Fatal("Failed to connect to client: ", err)
 	}
+	defer func() {
+		if err := client.Disconnect(ctx); err != nil {
+			log.Println("Failed to disconnect: ", err)
+		}
+	}()
 
 	log.Println("Fortgo client connected!")
 }

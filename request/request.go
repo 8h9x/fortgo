@@ -41,7 +41,7 @@ func Path(format string, segments ...string) string {
 // escaped (see [Path]), relative to baseURL.
 func NewRequestWithContext(ctx context.Context, method, baseURL, path string, opts ...Option) (*http.Request, error) {
 	if baseURL == "" {
-		return nil, errors.New("base url is required")
+		return nil, errors.New("base URL is required")
 	}
 
 	cfg := &requestConfig{header: make(http.Header), query: make(url.Values)}
@@ -56,7 +56,7 @@ func NewRequestWithContext(ctx context.Context, method, baseURL, path string, op
 
 	reqURL, err := url.Parse(baseURL)
 	if err != nil {
-		return nil, fmt.Errorf("invalid base url %q: %w", baseURL, err)
+		return nil, fmt.Errorf("invalid base URL %q: %w", baseURL, err)
 	}
 	reqURL = reqURL.JoinPath(path)
 	if len(cfg.query) > 0 {
@@ -183,5 +183,3 @@ func parseErrorResponse(resp *http.Response) error {
 	apiErr.StatusCode = resp.StatusCode
 	return &apiErr
 }
-
-// File unreviewed

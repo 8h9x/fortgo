@@ -54,7 +54,7 @@ type ConversationSummary struct {
 }
 
 // CreateConversation returns the conversation between members, creating it if
-// it does not exist.
+// it does not exist. The effect of createIfExists is not documented.
 func (c *Client) CreateConversation(ctx context.Context, title, conversationType string, members []string, createIfExists bool) (Conversation, error) {
 	if members == nil {
 		members = []string{}
@@ -100,12 +100,12 @@ type MessageContent struct {
 func DecodeMessageContent(body string) (MessageContent, error) {
 	data, err := base64.StdEncoding.DecodeString(body)
 	if err != nil {
-		return MessageContent{}, fmt.Errorf("decode message body: %w", err)
+		return MessageContent{}, fmt.Errorf("eos: decode message body: %w", err)
 	}
 	var content MessageContent
 	// Game clients terminate the JSON like a C string.
 	if err := json.Unmarshal(bytes.TrimRight(data, "\x00"), &content); err != nil {
-		return MessageContent{}, fmt.Errorf("decode message content: %w", err)
+		return MessageContent{}, fmt.Errorf("eos: decode message content: %w", err)
 	}
 	return content, nil
 }
@@ -118,7 +118,7 @@ func EncodeMessageContent(content MessageContent) (string, error) {
 	}
 	data, err := json.Marshal(content)
 	if err != nil {
-		return "", fmt.Errorf("encode message content: %w", err)
+		return "", fmt.Errorf("eos: encode message content: %w", err)
 	}
 	return base64.StdEncoding.EncodeToString(data), nil
 }

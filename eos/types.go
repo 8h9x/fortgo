@@ -6,6 +6,7 @@ import (
 	"github.com/8h9x/fortgo/auth"
 )
 
+// Token is an OAuth token issued by EOS.
 type Token struct {
 	AccessToken      string    `json:"access_token"`
 	AccountID        string    `json:"account_id,omitempty"`
@@ -20,6 +21,7 @@ type Token struct {
 	TokenType        string    `json:"token_type"`
 }
 
+// AuthToken converts t into an [auth.Token].
 func (t Token) AuthToken() *auth.Token {
 	return &auth.Token{
 		AccessToken:      t.AccessToken,
@@ -32,6 +34,7 @@ func (t Token) AuthToken() *auth.Token {
 	}
 }
 
+// ConnectToken is a token issued by EOS Connect for game services such as the locker.
 type ConnectToken struct {
 	AccessToken          string    `json:"access_token"`
 	TokenType            string    `json:"token_type"`
@@ -49,6 +52,7 @@ type ConnectToken struct {
 	IDToken              string    `json:"id_token"`
 }
 
+// AuthToken converts t into an [auth.Token].
 func (t ConnectToken) AuthToken() *auth.Token {
 	return &auth.Token{
 		AccessToken: t.AccessToken,
@@ -57,6 +61,7 @@ func (t ConnectToken) AuthToken() *auth.Token {
 	}
 }
 
+// ExchangeResponse is the exchange code returned by [Client.GetExchangeCode].
 type ExchangeResponse struct {
 	Code              string `json:"code"`
 	CreatingClientID  string `json:"creatingClientId"`
@@ -64,6 +69,7 @@ type ExchangeResponse struct {
 	ExpiresInSeconds  int    `json:"expiresInSeconds"`
 }
 
+// GetDeviceCodeResponse is the device authorization returned by [Client.CreateDeviceCode].
 type GetDeviceCodeResponse struct {
 	UserCode                string `json:"user_code"`
 	DeviceCode              string `json:"device_code"`

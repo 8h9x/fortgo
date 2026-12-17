@@ -340,7 +340,7 @@ func TestJoinParty(t *testing.T) {
 	parties.mu.Lock()
 	before := parties.connected
 	parties.mu.Unlock()
-	client.updateParty("", true)
+	client.updatePartyContext(t.Context(), "", true)
 	parties.mu.Lock()
 	if parties.connected != before+1 {
 		t.Errorf("connected %d times, want %d", parties.connected, before+1)
@@ -415,7 +415,7 @@ func TestPartyMember(t *testing.T) {
 		"Default:MpLoadout1_j":    `"ap":{"i":"DefaultPickaxe"`,
 	})
 
-	// The outfit and level are kept in other parties, but nothing else is.
+	// The outfit and level are kept in other parties, without leaking unrelated fields.
 	if _, err := client.CreateParty(t.Context(), PartyConfig{}); err != nil {
 		t.Fatal(err)
 	}
@@ -424,9 +424,49 @@ func TestPartyMember(t *testing.T) {
 		"Default:MpLoadout1_j":     `"i":"CID_Test"`,
 	})
 	parties.mu.Lock()
-	defer parties.mu.Unlock()
 	if meta := parties.lobby.Members[0].Meta; len(meta) != 2 {
 		t.Errorf("member meta = %v", meta)
+	} else if strings.Contains(meta["Default:BattlePassInfo_j"], "bHasPurchasedPass") || strings.Contains(meta["Default:MpLoadout1_j"], "DefaultPickaxe") {
+		t.Errorf("unrelated fields leaked into new party: %v", meta)
+	}
+	parties.mu.Unlock()
+
+	// Invalid party ID starting with '-' is rejected.
+	if _, err := client.JoinParty(t.Context(), "-123-default"); err == nil {
+		t.Error("JoinParty with empty EOS party ID did not fail")
+	}
+}
+
+// Friends must not be told about a party that expired without an event.
+func TestExpiredPartyIsRemovedFromPresence(t *testing.T) {
+	client, parties, published := newPartyClient(t)
+	if err := client.Connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.CreateParty(t.Context(), PartyConfig{}); err != nil {
+		t.Fatal(err)
+	}
+	waitForPresence(t, published, `"value":"Lobby - 1 / 16"`)
+	waitForPartyUpdates(t, client)
+	parties.mu.Lock()
+	parties.social, parties.lobby = nil, nil
+	parties.mu.Unlock()
+
+	// Take the place of maintainParty, whose context is canceled by stop.
+	client.party.mu.Lock()
+	client.party.stop()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	client.party.stop = cancel
+	client.keepPartyAlive(ctx)
+	client.party.mu.Unlock()
+
+	var last string
+	for len(published) > 0 {
+		last = <-published
+	}
+	if last == "" || strings.Contains(last, "Lobby - ") {
+		t.Errorf("last presence = %q, want one without a party", last)
 	}
 }
 

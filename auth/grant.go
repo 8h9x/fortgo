@@ -2,8 +2,10 @@ package auth
 
 import "net/url"
 
+// GrantType identifies an OAuth grant type accepted by Epic's token endpoints.
 type GrantType string
 
+// Supported OAuth grant types.
 const (
 	GrantTypeAuthorizationCode GrantType = "authorization_code"
 	GrantTypeClientCredentials GrantType = "client_credentials"
@@ -18,8 +20,10 @@ const (
 	GrantTypeTokenToToken      GrantType = "token_to_token"
 )
 
+// TokenType selects the format of a requested access token.
 type TokenType string
 
+// Supported token types.
 const (
 	TokenTypeDefault TokenType = "*"
 	TokenTypeEG1     TokenType = "eg1"
@@ -28,8 +32,10 @@ const (
 	TokenTypeIDToken TokenType = "id_token"
 )
 
+// TokenGrant is the form payload sent to an OAuth token endpoint.
 type TokenGrant = url.Values
 
+// TokenGrantAuthorizationCode returns a grant for an authorization code.
 func TokenGrantAuthorizationCode(code string) TokenGrant {
 	return TokenGrant{
 		"grant_type": {string(GrantTypeAuthorizationCode)},
@@ -37,12 +43,14 @@ func TokenGrantAuthorizationCode(code string) TokenGrant {
 	}
 }
 
+// TokenGrantClientCredentials returns a client credentials grant.
 func TokenGrantClientCredentials() TokenGrant {
 	return TokenGrant{
 		"grant_type": {string(GrantTypeClientCredentials)},
 	}
 }
 
+// TokenGrantContinuationToken returns a grant for a continuation token.
 func TokenGrantContinuationToken(continuationToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":         {string(GrantTypeContinuationToken)},
@@ -50,6 +58,7 @@ func TokenGrantContinuationToken(continuationToken string) TokenGrant {
 	}
 }
 
+// TokenGrantDeviceAuth returns a device auth grant.
 func TokenGrantDeviceAuth(accountID, deviceID, secret string) TokenGrant {
 	return TokenGrant{
 		"grant_type": {string(GrantTypeDeviceAuth)},
@@ -59,6 +68,7 @@ func TokenGrantDeviceAuth(accountID, deviceID, secret string) TokenGrant {
 	}
 }
 
+// TokenGrantDeviceCode returns a device code grant.
 func TokenGrantDeviceCode(deviceCode string) TokenGrant {
 	return TokenGrant{
 		"grant_type":  {string(GrantTypeDeviceCode)},
@@ -66,6 +76,7 @@ func TokenGrantDeviceCode(deviceCode string) TokenGrant {
 	}
 }
 
+// TokenGrantExchangeCode returns an exchange code grant.
 func TokenGrantExchangeCode(code string) TokenGrant {
 	return TokenGrant{
 		"grant_type":    {string(GrantTypeExchangeCode)},
@@ -73,7 +84,8 @@ func TokenGrantExchangeCode(code string) TokenGrant {
 	}
 }
 
-func TokenGrantExternalAuth(externalAuthType string, externalAuthToken string) TokenGrant {
+// TokenGrantExternalAuth returns an external authentication grant.
+func TokenGrantExternalAuth(externalAuthType, externalAuthToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":          {string(GrantTypeExternalAuth)},
 		"external_auth_type":  {externalAuthType},
@@ -81,6 +93,7 @@ func TokenGrantExternalAuth(externalAuthType string, externalAuthToken string) T
 	}
 }
 
+// TokenGrantOTP returns a one-time password grant.
 func TokenGrantOTP(otp, challenge string) TokenGrant {
 	return TokenGrant{
 		"grant_type": {string(GrantTypeOTP)},
@@ -89,6 +102,7 @@ func TokenGrantOTP(otp, challenge string) TokenGrant {
 	}
 }
 
+// TokenGrantPassword returns a username and password grant.
 func TokenGrantPassword(username, password string) TokenGrant {
 	return TokenGrant{
 		"grant_type": {string(GrantTypePassword)},
@@ -97,6 +111,7 @@ func TokenGrantPassword(username, password string) TokenGrant {
 	}
 }
 
+// TokenGrantRefreshToken returns a refresh token grant.
 func TokenGrantRefreshToken(refreshToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":    {string(GrantTypeRefreshToken)},
@@ -104,6 +119,7 @@ func TokenGrantRefreshToken(refreshToken string) TokenGrant {
 	}
 }
 
+// TokenGrantAccessToken returns a token-to-token grant for accessToken.
 func TokenGrantAccessToken(accessToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":   {string(GrantTypeTokenToToken)},

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"time"
 )
@@ -42,6 +41,7 @@ func (r *Response) Updates() []Update {
 }
 
 // Update describes how an operation changed a single profile.
+// It intentionally does not implement json.Marshaler because it is embedded in [Response].
 type Update struct {
 	ProfileID       ProfileID `json:"profileId"`
 	Revision        int       `json:"profileRevision"`
@@ -162,11 +162,9 @@ func rawValueOrNull(raw json.RawMessage) json.RawMessage {
 func (p *Profile) applyChange(change Change) error {
 	switch change.Type {
 	case ChangeFullProfileUpdate:
-		if change.Profile == nil {
-			return errors.New("mcp: full profile update without profile")
-		}
-		*p = *change.Profile.Clone()
-		return nil
+		// Profile.Apply slices past the last ChangeFullProfileUpdate with a
+		// non-nil Profile, so any remaining one lacks a profile.
+		return errors.New("mcp: full profile update without profile")
 	case ChangeStatModified:
 		if p.Stats.Attributes == nil {
 			p.Stats.Attributes = make(Attributes)
@@ -181,7 +179,13 @@ func (p *Profile) applyChange(change Change) error {
 			p.Items = make(map[string]Item)
 		}
 		item := *change.Item
-		item.Attributes = maps.Clone(item.Attributes)
+		if item.Attributes != nil {
+			attrs := make(Attributes, len(item.Attributes))
+			for k, v := range item.Attributes {
+				attrs[k] = rawValueOrNull(v)
+			}
+			item.Attributes = attrs
+		}
 		p.Items[change.ItemID] = item
 		return nil
 	case ChangeItemRemoved:

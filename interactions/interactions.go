@@ -22,8 +22,11 @@ type Interaction struct {
 	App              string `json:"app,omitempty"`
 }
 
-// HappenedAt returns when the interaction took place.
+// HappenedAt returns when the interaction took place, or the zero time if unset.
 func (i Interaction) HappenedAt() time.Time {
+	if i.HappenedAtMillis == 0 {
+		return time.Time{}
+	}
 	return time.UnixMilli(i.HappenedAtMillis)
 }
 

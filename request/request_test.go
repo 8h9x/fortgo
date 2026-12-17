@@ -2,8 +2,11 @@ package request
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +70,37 @@ func TestEmptyOKResponseAndBaseQuery(t *testing.T) {
 		nil, WithQueryParameters(map[string][]string{"b": {"2"}}))
 	if err != nil || got != (res{}) {
 		t.Errorf("got = %+v, err = %v", got, err)
+	}
+}
+
+func TestReusableBodyOptionsAndEmptyContentType(t *testing.T) {
+	formOpt := WithFormBody(url.Values{"a": {"1"}})
+	textOpt := WithTextBody("hello")
+	for range 2 {
+		req, err := NewRequestWithContext(t.Context(), http.MethodPost, "https://example.com", "", formOpt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(req.Body)
+		if err != nil || string(data) != "a=1" {
+			t.Errorf("form body = %q, %v", data, err)
+		}
+
+		req, err = NewRequestWithContext(t.Context(), http.MethodPost, "https://example.com", "", textOpt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err = io.ReadAll(req.Body)
+		if err != nil || string(data) != "hello" {
+			t.Errorf("text body = %q, %v", data, err)
+		}
+	}
+
+	req, err := NewRequestWithContext(t.Context(), http.MethodPost, "https://example.com", "", WithBody(strings.NewReader("raw"), ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := req.Header["Content-Type"]; ok {
+		t.Errorf("unexpected Content-Type header: %v", req.Header)
 	}
 }

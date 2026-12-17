@@ -31,6 +31,11 @@ func main() {
 		fortgo.WithAuthClient(auth.FortniteNewIOSClient),
 		fortgo.WithTokenGrant(auth.TokenGrantAuthorizationCode(code)),
 	)
+	defer func() {
+		if err := client.Disconnect(ctx); err != nil {
+			log.Println("Failed to disconnect: ", err)
+		}
+	}()
 
 	profile, err := client.Profile(ctx, fortnite.ProfileAthena)
 	if err != nil {

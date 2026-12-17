@@ -51,14 +51,33 @@ func (m Meta) SetOutfit(id string, variants ...int) error {
 	if slots[slotOutfit], err = json.Marshal(slot); err != nil {
 		return err
 	}
-	if err := m.setFields(metaLoadout, map[string]any{"s": slots}); err != nil {
-		return err
+	if loadout["s"], err = json.Marshal(slots); err != nil {
+		return fmt.Errorf("party: encode meta %q: %w", metaLoadout, err)
 	}
-	if _, ok := m[metaLoadoutMeta]; !ok {
-		return nil
+	loadoutValue, err := json.Marshal(map[string]any{fieldsName(metaLoadout): loadout})
+	if err != nil {
+		return fmt.Errorf("party: encode meta %q: %w", metaLoadout, err)
 	}
-	// This belongs to the previous outfit.
-	return m.setFields(metaLoadoutMeta, map[string]any{"scratchpad": []any{}})
+
+	// Prepare any metaLoadoutMeta update before mutating m so errors leave m unchanged.
+	var loadoutMetaValue []byte
+	if _, ok := m[metaLoadoutMeta]; ok {
+		metaFields, err := m.fields(metaLoadoutMeta)
+		if err != nil {
+			return err
+		}
+		metaFields["scratchpad"] = json.RawMessage("[]")
+		if loadoutMetaValue, err = json.Marshal(map[string]any{fieldsName(metaLoadoutMeta): metaFields}); err != nil {
+			return fmt.Errorf("party: encode meta %q: %w", metaLoadoutMeta, err)
+		}
+	}
+
+	m[metaLoadout] = string(loadoutValue)
+	if loadoutMetaValue != nil {
+		// This belongs to the previous outfit.
+		m[metaLoadoutMeta] = string(loadoutMetaValue)
+	}
+	return nil
 }
 
 // SetEmote makes a member perform an emote. id is the part of its template ID

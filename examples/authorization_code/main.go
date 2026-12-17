@@ -18,15 +18,21 @@ func main() {
 		log.Fatal(err)
 	}
 
+	ctx := context.Background()
 	client := fortgo.NewClient(
 		fortgo.WithAuthClient(auth.FortniteNewIOSClient),
 		fortgo.WithTokenGrant(auth.TokenGrantAuthorizationCode(code)),
 	)
 
-	err = client.Connect(context.Background())
+	err = client.Connect(ctx)
 	if err != nil {
 		log.Fatal("Failed to connect to client: ", err)
 	}
+	defer func() {
+		if err := client.Disconnect(ctx); err != nil {
+			log.Println("Failed to disconnect: ", err)
+		}
+	}()
 
 	log.Println("Fortgo client connected!")
 }

@@ -1,7 +1,6 @@
 package xmpp
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -11,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,7 +45,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	read := func() stanza {
 		var st stanza
-		if _, data, err := ws.Read(context.Background()); err == nil {
+		if _, data, err := ws.Read(r.Context()); err == nil {
 			if err := xml.Unmarshal(data, &st); err != nil {
 				s.t.Errorf("client sent %q: %v", data, err)
 			}
@@ -54,7 +54,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	write := func(elements ...string) {
 		for _, element := range elements {
-			if err := ws.Write(context.Background(), websocket.MessageText, []byte(element)); err != nil {
+			if err := ws.Write(r.Context(), websocket.MessageText, []byte(element)); err != nil {
 				s.t.Error(err)
 			}
 		}
@@ -74,7 +74,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ID       string `xml:"id,attr"`
 		Resource string `xml:"bind>resource"`
 	}
-	_, data, _ := ws.Read(context.Background())
+	_, data, _ := ws.Read(r.Context())
 	if err := xml.Unmarshal(data, &bindRequest); err != nil {
 		s.t.Error(err)
 	}
@@ -122,10 +122,9 @@ func message(from, body string) string {
 }
 
 func TestClient(t *testing.T) {
-	var jids []string
+	var connections atomic.Int32
 	client, ch := newTestClient(t, &server{t: t, password: "token", handle: func(jid string, read func() stanza, write func(...string)) {
-		jids = append(jids, jid)
-		if len(jids) > 1 {
+		if connections.Add(1) > 1 {
 			read()
 			return
 		}
@@ -199,5 +198,29 @@ func TestOpenRejected(t *testing.T) {
 	client, _ := newTestClient(t, &server{t: t, password: "another token"})
 	if err := client.Open(t.Context()); err == nil || !strings.Contains(err.Error(), "not-authorized") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+func TestEventEdgeCases(t *testing.T) {
+	// Missing or null payload in FriendUpdated returns an error.
+	if _, err := decodeFriendUpdated([]byte(`{"type":"com.epicgames.friends.core.apiobjects.Friend"}`)); err == nil {
+		t.Error("expected error for missing payload")
+	}
+	if _, err := decodeFriendUpdated([]byte(`{"payload":null}`)); err == nil {
+		t.Error("expected error for null payload")
+	}
+
+	// Presence without '@' in from JID is ignored.
+	var emitted int
+	c := New(Config{
+		OnEvent: func(events.Event) { emitted++ },
+		Domain:  "example.com",
+	})
+	s := &conn{client: c}
+	s.handlePresence(&stanza{From: ""})
+	s.handlePresence(&stanza{From: "example.com"})
+	s.handlePresence(&stanza{From: "@example.com"})
+	if emitted != 0 {
+		t.Errorf("emitted = %d, want 0", emitted)
 	}
 }

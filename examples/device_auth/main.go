@@ -51,6 +51,11 @@ func main() {
 	if err != nil {
 		log.Fatal("Failed to connect to client: ", err)
 	}
+	defer func() {
+		if err := client.Disconnect(ctx); err != nil {
+			log.Println("Failed to disconnect: ", err)
+		}
+	}()
 
 	log.Println("Fortgo client connected!")
 
@@ -72,7 +77,7 @@ func main() {
 			log.Fatal("Unable to save deviceAuth to file: ", err)
 		}
 
-		log.Printf("New deviceAuth saved to '%s'\n", deviceAuthFile)
+		log.Printf("New deviceAuth saved to '%s'", deviceAuthFile)
 	}
 }
 

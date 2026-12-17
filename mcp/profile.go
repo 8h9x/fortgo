@@ -16,6 +16,7 @@
 package mcp
 
 import (
+	"bytes"
 	"iter"
 	"maps"
 	"strings"
@@ -115,6 +116,17 @@ func (p *Profile) ItemsOfType(itemType string) iter.Seq2[string, Item] {
 	}
 }
 
+func cloneAttributes(attrs Attributes) Attributes {
+	if attrs == nil {
+		return nil
+	}
+	cloned := make(Attributes, len(attrs))
+	for k, v := range attrs {
+		cloned[k] = bytes.Clone(v)
+	}
+	return cloned
+}
+
 // Clone returns a copy of the profile that is not affected by changes applied
 // to p.
 func (p *Profile) Clone() *Profile {
@@ -122,10 +134,10 @@ func (p *Profile) Clone() *Profile {
 		return nil
 	}
 	c := *p
-	c.Stats.Attributes = maps.Clone(p.Stats.Attributes)
+	c.Stats.Attributes = cloneAttributes(p.Stats.Attributes)
 	c.Items = maps.Clone(p.Items)
 	for id, item := range c.Items {
-		item.Attributes = maps.Clone(item.Attributes)
+		item.Attributes = cloneAttributes(item.Attributes)
 		c.Items[id] = item
 	}
 	return &c

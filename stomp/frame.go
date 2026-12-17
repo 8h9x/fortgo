@@ -56,6 +56,11 @@ func (f frame) encode() []byte {
 		buf.WriteString(value)
 		buf.WriteByte('\n')
 	}
+	if _, hasLen := f.Headers["content-length"]; !hasLen && bytes.IndexByte(f.Body, 0) >= 0 {
+		buf.WriteString("content-length:")
+		buf.WriteString(strconv.Itoa(len(f.Body)))
+		buf.WriteByte('\n')
+	}
 	buf.WriteByte('\n')
 	buf.Write(f.Body)
 	buf.WriteByte(0)

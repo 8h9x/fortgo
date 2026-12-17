@@ -25,16 +25,20 @@ const (
 )
 
 var (
+	// ErrAlreadyOpen is returned when opening a session that is already open.
 	ErrAlreadyOpen = errors.New("connection is already open")
-	ErrNotOpen     = errors.New("connection is not open")
+	// ErrNotOpen is returned when an operation requires an open connection.
+	ErrNotOpen = errors.New("connection is not open")
 
 	errReadyTimeout = errors.New("timed out waiting for the connection to become ready")
 )
 
 // ServeFunc opens a connection, calls ready once it can be used and serves it
-// until it is lost or ctx is done. It must not return before the connection is
-// closed, and must call ready on the goroutine it was called on.
-type ServeFunc func(ctx context.Context, ready func()) error
+// until it is lost or ctx is done. ready reports whether the connection became
+// ready before the startup timeout elapsed. ServeFunc must not return before
+// the connection is closed, and must call ready on the goroutine it was called
+// on.
+type ServeFunc func(ctx context.Context, ready func() bool) error
 
 // Session keeps a connection open by calling Serve again whenever it returns.
 // The fields must be set before it is opened.
@@ -43,16 +47,21 @@ type Session struct {
 	Dispatch func(event events.Event)
 	Logger   *slog.Logger
 
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	done   chan struct{} // closed when the session has ended, nil if never opened
-	queue  chan events.Event
+	mu         sync.Mutex
+	dispatchMu sync.Mutex // serializes Dispatch across Close + Open without blocking Close
+	cancel     context.CancelFunc
+	done       chan struct{} // closed when the session has ended, nil if never opened
+	queue      chan events.Event
 }
 
 // Open opens the connection and returns once it is ready. If that fails, the
 // error is returned and no further attempts are made. Afterwards the session
 // is independent of ctx and lasts until Close is called.
 func (s *Session) Open(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+
 	s.mu.Lock()
 	if s.done != nil {
 		select {
@@ -137,7 +146,11 @@ func (s *Session) dispatch(ctx context.Context, queue <-chan events.Event) {
 				return
 			}
 			if s.Dispatch != nil {
-				s.Dispatch(event)
+				s.dispatchMu.Lock()
+				if ctx.Err() == nil {
+					s.Dispatch(event)
+				}
+				s.dispatchMu.Unlock()
 			}
 		}
 	}
@@ -182,12 +195,17 @@ func (s *Session) serveOnce(ctx context.Context, onReady func()) (readyAt time.T
 	defer timeout.Stop()
 
 	var readyOnce sync.Once
-	err = s.Serve(ctx, func() {
+	err = s.Serve(ctx, func() bool {
+		ok := false
 		readyOnce.Do(func() {
-			timeout.Stop()
+			if ctx.Err() != nil || !timeout.Stop() {
+				return
+			}
+			ok = true
 			readyAt = time.Now()
 			onReady()
 		})
+		return ok
 	})
 	if cause := context.Cause(ctx); cause != nil {
 		err = cause

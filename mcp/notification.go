@@ -1,9 +1,11 @@
 package mcp
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 )
 
 // Notification informs about the outcome of an operation, such as the rewards
@@ -28,19 +30,23 @@ func NewNotification(notificationType string, v any) (Notification, error) {
 	if err != nil {
 		return Notification{}, err
 	}
-	n := Notification{Type: notificationType, Fields: fields}
-	n.deleteCommonFields()
-	return n, nil
+	deleteCommonFields(fields)
+	return Notification{Type: notificationType, Fields: fields}, nil
 }
 
-func (n *Notification) deleteCommonFields() {
-	delete(n.Fields, "type")
-	delete(n.Fields, "primary")
-	delete(n.Fields, "client_request_id")
+func deleteCommonFields(fields Attributes) {
+	maps.DeleteFunc(fields, func(key string, _ json.RawMessage) bool {
+		return strings.EqualFold(key, "type") ||
+			strings.EqualFold(key, "primary") ||
+			strings.EqualFold(key, "client_request_id")
+	})
 }
 
 // UnmarshalJSON implements [json.Unmarshaler].
 func (n *Notification) UnmarshalJSON(data []byte) error {
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		return nil
+	}
 	var decoded Notification
 	if err := json.Unmarshal(data, (*commonNotification)(&decoded)); err != nil {
 		return err
@@ -48,7 +54,7 @@ func (n *Notification) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &decoded.Fields); err != nil {
 		return err
 	}
-	decoded.deleteCommonFields()
+	deleteCommonFields(decoded.Fields)
 	*n = decoded
 	return nil
 }
@@ -63,9 +69,7 @@ func (n Notification) MarshalJSON() ([]byte, error) {
 	if all == nil {
 		all = Attributes{}
 	}
-	delete(all, "type")
-	delete(all, "primary")
-	delete(all, "client_request_id")
+	deleteCommonFields(all)
 	maps.Copy(all, common)
 	return marshal(all)
 }

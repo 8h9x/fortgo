@@ -40,7 +40,7 @@ const pingInterval = 30 * time.Second
 type Config struct {
 	// Tokens supplies account tokens, which must contain the account ID. Required.
 	Tokens auth.TokenSource
-	// OnEvent is called with each event, one at a time. Required.
+	// OnEvent is called with each event, one at a time. If nil, events are discarded.
 	OnEvent func(event events.Event)
 
 	Platform   consts.Platform // default: consts.PlatformWindows
@@ -131,7 +131,7 @@ type conn struct {
 	client *Client
 }
 
-func (c *Client) serve(ctx context.Context, ready func()) error {
+func (c *Client) serve(ctx context.Context, ready func() bool) error {
 	if c.cfg.Tokens == nil {
 		return auth.ErrNotAuthenticated
 	}
@@ -139,7 +139,7 @@ func (c *Client) serve(ctx context.Context, ready func()) error {
 	if err != nil {
 		return fmt.Errorf("get token: %w", err)
 	}
-	if token.AccountID == "" {
+	if token == nil || token.AccountID == "" {
 		return errors.New("token does not contain an account ID")
 	}
 
@@ -161,8 +161,11 @@ func (c *Client) serve(ctx context.Context, ready func()) error {
 	}
 
 	c.setJID(jid)
+	if !ready() {
+		c.setJID("")
+		return nil
+	}
 	c.session.Emit(&Connected{JID: jid})
-	ready()
 
 	err = s.receive(jid)
 	c.setJID("")
@@ -190,7 +193,9 @@ func (s *conn) handshake(token *auth.Token) (jid string, err error) {
 		return "", fmt.Errorf("authenticate: %w", err)
 	}
 	if reply.XMLName.Local != "success" {
-		auth.Invalidate(s.client.cfg.Tokens, token.AccessToken)
+		if !strings.Contains(reply.Inner, "temporary-auth-failure") {
+			auth.Invalidate(s.client.cfg.Tokens, token.AccessToken)
+		}
 		return "", fmt.Errorf("authenticate: rejected: %s", strings.TrimSpace(reply.Inner))
 	}
 
@@ -261,13 +266,17 @@ func (s *conn) request(request iq) (*stanza, error) {
 func (s *conn) receive(jid string) error {
 	// Servers have to reply to pings, so receiving nothing at all in between
 	// two of them means that the connection is dead.
-	var received atomic.Bool
+	var (
+		received atomic.Bool
+		pingSeq  atomic.Uint64
+	)
 	received.Store(true)
 	s.Heartbeat(pingInterval, func() error {
 		if !received.Swap(false) {
 			return errors.New("server does not respond")
 		}
-		return s.send(iq{ID: "ping", Type: "get", To: s.client.cfg.Domain, From: jid, Ping: &struct{}{}})
+		id := fmt.Sprintf("ping-%d", pingSeq.Add(1))
+		return s.send(iq{ID: id, Type: "get", To: s.client.cfg.Domain, From: jid, Ping: &struct{}{}})
 	})
 
 	for {

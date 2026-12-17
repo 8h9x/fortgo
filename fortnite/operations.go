@@ -613,7 +613,11 @@ type encodedLoadoutPayload struct {
 
 // MarshalJSON implements [json.Marshaler].
 func (p PutModularCosmeticLoadoutPayload) MarshalJSON() ([]byte, error) {
-	data, err := json.Marshal(p.LoadoutData)
+	loadoutData := p.LoadoutData
+	if loadoutData.Slots == nil {
+		loadoutData.Slots = []LoadoutSlot{}
+	}
+	data, err := json.Marshal(loadoutData)
 	if err != nil {
 		return nil, err
 	}

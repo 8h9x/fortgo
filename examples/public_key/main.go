@@ -23,7 +23,7 @@ func main() {
 	case "ed25519", "rsa":
 		fmt.Printf("Using %s key type\n", *keyType)
 	default:
-		log.Fatalf("Error: invalid key type %q. Must be 'ed25519' or 'rsa'\n", *keyType)
+		log.Fatalf("Error: invalid key type %q. Must be 'ed25519' or 'rsa'", *keyType)
 	}
 
 	var code string
@@ -44,6 +44,11 @@ func main() {
 	if err != nil {
 		log.Fatal("Failed to connect to client: ", err)
 	}
+	defer func() {
+		if err := client.Disconnect(ctx); err != nil {
+			log.Println("Failed to disconnect: ", err)
+		}
+	}()
 
 	log.Println("Fortgo client connected!")
 
@@ -57,7 +62,7 @@ func main() {
 			log.Fatal(err)
 		}
 
-		log.Printf("RSA public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s\n", res.Key, base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(rsaKey)), res.JWT)
+		log.Printf("RSA public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s", res.Key, base64.StdEncoding.EncodeToString(x509.MarshalPKCS1PrivateKey(rsaKey)), res.JWT)
 	} else {
 		pub, priv, err := ed25519.GenerateKey(rand.Reader)
 		if err != nil {
@@ -68,6 +73,6 @@ func main() {
 			log.Fatal(err)
 		}
 
-		log.Printf("ED25519 public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s\n", base64.StdEncoding.EncodeToString(pub), base64.StdEncoding.EncodeToString(priv), res.JWT)
+		log.Printf("Ed25519 public key registered\nPublic Key: %s\nPrivate Key: %s\nJWT: %s", res.Key, base64.StdEncoding.EncodeToString(priv), res.JWT)
 	}
 }

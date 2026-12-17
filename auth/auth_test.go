@@ -3,9 +3,11 @@ package auth
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -105,5 +107,112 @@ func TestTransportInvalidatesRejectedToken(t *testing.T) {
 		if res.StatusCode != want {
 			t.Errorf("status = %d, want %d", res.StatusCode, want)
 		}
+	}
+}
+
+type trackingBody struct {
+	io.Reader
+	closed bool
+}
+
+func (b *trackingBody) Close() error {
+	b.closed = true
+	return nil
+}
+
+func TestTransportEdgeCases(t *testing.T) {
+	// Nil request header + non-canonical default header key.
+	var gotUA, gotAuth string
+	var authCount int
+	tr := &Transport{
+		Base: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			gotUA = r.Header.Get("User-Agent")
+			gotAuth = r.Header.Get("Authorization")
+			authCount = len(r.Header.Values("Authorization"))
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody, Request: r}, nil
+		}),
+		Source: StaticTokenSource(&Token{AccessToken: "tok"}),
+		Header: func() http.Header {
+			return http.Header{"user-agent": {"custom-ua"}}
+		},
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.com", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header = nil
+	res, err := tr.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if gotUA != "custom-ua" || gotAuth != "Bearer tok" || authCount != 1 {
+		t.Errorf("ua=%q auth=%q count=%d", gotUA, gotAuth, authCount)
+	}
+
+	// Custom TokenSource returning (nil, nil) closes body and returns error.
+	body := &trackingBody{Reader: strings.NewReader("payload")}
+	trNil := &Transport{
+		Base:   roundTripFunc(func(r *http.Request) (*http.Response, error) { return nil, errors.New("should not run") }),
+		Source: TokenSourceFunc(func(context.Context) (*Token, error) { return nil, nil }),
+	}
+	req2, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "https://example.com", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := trNil.RoundTrip(req2); err == nil {
+		t.Error("expected error for nil token")
+	}
+	if !body.closed {
+		t.Error("request body was not closed on empty token error")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestReuseTokenSourceEdgeCases(t *testing.T) {
+	// Nil refresh func returns ErrNotAuthenticated instead of panicking.
+	if _, err := NewRefreshableTokenSource(nil, nil).Token(t.Context()); !errors.Is(err, ErrNotAuthenticated) {
+		t.Errorf("err = %v, want ErrNotAuthenticated", err)
+	}
+
+	// Negative expiryDelta is clamped to zero so expired tokens are not reused.
+	expired := &Token{AccessToken: "old", ExpiresAt: time.Now().Add(-time.Minute)}
+	src := NewRefreshableTokenSource(expired, func(context.Context, *Token) (*Token, error) {
+		return &Token{AccessToken: "fresh", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	}, WithExpiryDelta(-time.Hour))
+	tok, err := src.Token(t.Context())
+	if err != nil || tok.AccessToken != "fresh" {
+		t.Errorf("token = %+v, %v, want fresh", tok, err)
+	}
+
+	// Clear during an in-flight refresh prevents repopulating the cache or firing onRefresh.
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var onRefreshCalled atomic.Bool
+	r := NewRefreshableTokenSource(nil, func(context.Context, *Token) (*Token, error) {
+		close(started)
+		<-release
+		return &Token{AccessToken: "stale", ExpiresAt: time.Now().Add(time.Hour)}, nil
+	}, WithOnRefresh(func(Token) { onRefreshCalled.Store(true) }))
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := r.Token(t.Context())
+		done <- err
+	}()
+	<-started
+	r.Clear()
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatalf("Token returned unexpected error: %v", err)
+	}
+	if cached := r.Cached(); cached != nil {
+		t.Errorf("cached token after concurrent Clear = %+v, want nil", cached)
+	}
+	if onRefreshCalled.Load() {
+		t.Error("onRefresh was called despite concurrent Clear")
 	}
 }

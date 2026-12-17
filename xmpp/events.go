@@ -2,6 +2,7 @@ package xmpp
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -150,12 +151,15 @@ func decode[E any](body []byte) (events.Event, error) {
 
 func decodeFriendUpdated(body []byte) (events.Event, error) {
 	var message struct {
-		Payload FriendUpdated `json:"payload"`
+		Payload *FriendUpdated `json:"payload"`
 	}
 	if err := json.Unmarshal(body, &message); err != nil {
 		return nil, err
 	}
-	return &message.Payload, nil
+	if message.Payload == nil {
+		return nil, errors.New("missing payload")
+	}
+	return message.Payload, nil
 }
 
 func (s *conn) handleMessage(st *stanza) {
@@ -187,7 +191,10 @@ func (s *conn) handlePresence(st *stanza) {
 	if st.Type != "" && st.Type != "unavailable" {
 		return
 	}
-	accountID, _, _ := strings.Cut(bareJID(st.From), "@")
+	accountID, _, ok := strings.Cut(bareJID(st.From), "@")
+	if !ok || accountID == "" {
+		return
+	}
 	s.client.session.Emit(&Presence{
 		AccountID: accountID,
 		JID:       st.From,

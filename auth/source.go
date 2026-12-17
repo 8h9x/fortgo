@@ -61,16 +61,17 @@ type OnTokenRefresh func(token Token)
 // ReuseOption configures a [ReuseTokenSource].
 type ReuseOption func(*ReuseTokenSource)
 
-// WithExpiryDelta sets how long before its expiry a token is replaced. The
-// default is [DefaultExpiryDelta].
+// WithExpiryDelta sets how long before its expiry a token is replaced. Negative
+// durations are treated as zero. The default is [DefaultExpiryDelta].
 func WithExpiryDelta(d time.Duration) ReuseOption {
 	return func(r *ReuseTokenSource) {
-		r.expiryDelta = d
+		r.expiryDelta = max(d, 0)
 	}
 }
 
 // WithOnRefresh registers a function that is called after every refresh, for
-// example to persist the token. Callers of Token wait for it to return.
+// example to persist the token. Further refreshes wait for it to return, so that
+// tokens are reported in the order they were obtained.
 func WithOnRefresh(fn OnTokenRefresh) ReuseOption {
 	return func(r *ReuseTokenSource) {
 		r.onRefresh = fn
@@ -88,8 +89,9 @@ type ReuseTokenSource struct {
 	// context of a waiting caller ends.
 	refreshing chan struct{}
 
-	mu    sync.Mutex // guards token
+	mu    sync.Mutex // guards token and gen
 	token *Token
+	gen   uint64 // incremented by Clear to discard concurrent in-flight refreshes
 }
 
 // NewReuseTokenSource returns a source that supplies initial, which may be nil,
@@ -130,13 +132,19 @@ func (r *ReuseTokenSource) Token(ctx context.Context) (*Token, error) {
 	case r.refreshing <- struct{}{}:
 		defer func() { <-r.refreshing }()
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return nil, context.Cause(ctx)
 	}
 
 	// Another caller may have refreshed the token in the meantime.
-	prev := r.Cached()
+	r.mu.Lock()
+	prev := r.token.clone()
+	startGen := r.gen
+	r.mu.Unlock()
 	if prev.ValidWithDelta(r.expiryDelta) {
 		return prev, nil
+	}
+	if r.refresh == nil {
+		return nil, ErrNotAuthenticated
 	}
 
 	token, err := r.refresh(ctx, prev)
@@ -148,10 +156,13 @@ func (r *ReuseTokenSource) Token(ctx context.Context) (*Token, error) {
 	}
 
 	r.mu.Lock()
-	r.token = token.clone()
+	cleared := r.gen != startGen
+	if !cleared {
+		r.token = token.clone()
+	}
 	r.mu.Unlock()
 
-	if r.onRefresh != nil {
+	if !cleared && r.onRefresh != nil {
 		r.onRefresh(*token)
 	}
 	return token.clone(), nil
@@ -180,4 +191,5 @@ func (r *ReuseTokenSource) Clear() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.token = nil
+	r.gen++
 }

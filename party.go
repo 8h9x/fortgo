@@ -36,8 +36,8 @@ func (c *Client) Party(ctx context.Context) (*ClientParty, error) {
 	}
 	// Members are announced before the lobby exists, so listeners may call this
 	// while the party is still being created.
-	c.party.mu.Lock()
-	defer c.party.mu.Unlock()
+	c.party.mu.RLock()
+	defer c.party.mu.RUnlock()
 	state, err := c.Services.Party.GetUser(ctx, accountID)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (p *ClientParty) Leave(ctx context.Context) error {
 	if err := c.leaveParty(ctx, p.ID, p.accountID); err != nil {
 		return err
 	}
-	c.logPartyError("create party", c.ensureParty(ctx))
+	c.ensurePartyBackground()
 	return nil
 }
 
@@ -80,7 +80,10 @@ func (p *ClientParty) Promote(ctx context.Context, memberID string) error {
 	if err := p.client.Services.Party.Promote(ctx, p.ID, memberID); err != nil {
 		return err
 	}
-	return p.client.Services.EOS.PromotePartyMember(ctx, party.EOSPartyID(p.ID), memberID)
+	if err := p.client.Services.EOS.PromotePartyMember(ctx, party.EOSPartyID(p.ID), memberID); err != nil {
+		return fmt.Errorf("promote EOS party member: %w", err)
+	}
+	return nil
 }
 
 // Invite invites a friend. This is also how to accept a request to join, see
@@ -91,16 +94,34 @@ func (p *ClientParty) Invite(ctx context.Context, friendID string) error {
 
 // SetPrivacy changes who can join the party, which only the captain can do.
 func (p *ClientParty) SetPrivacy(ctx context.Context, privacy party.Privacy) error {
-	config, meta, err := privacy.Settings()
+	baseConfig, meta, err := privacy.Settings()
 	if err != nil {
 		return err
 	}
-	config.MaxSize = p.Config.MaxSize
-	config.JoinConfirmation = p.Config.JoinConfirmation
-	if err := p.update(ctx, &config, meta); err != nil {
+	var applied party.Config
+	err = p.retryIfStale(ctx, func() error {
+		cfg := baseConfig
+		cfg.MaxSize = p.Config.MaxSize
+		cfg.JoinConfirmation = p.Config.JoinConfirmation
+		if err := p.client.Services.Party.Update(ctx, p.ID, party.UpdatePayload{
+			Revision: p.Revision,
+			Config:   &cfg,
+			Meta:     meta,
+		}); err != nil {
+			return err
+		}
+		applied = cfg
+		return nil
+	})
+	if err != nil {
 		return err
 	}
-	if err := p.setEOSJoinability(ctx, eosJoinability(config)); err != nil {
+	p.Config.Joinability = applied.Joinability
+	p.Config.Discoverability = applied.Discoverability
+	p.Meta = applyMeta(p.Meta, meta)
+	p.Revision++
+
+	if err := p.setEOSJoinability(ctx, eosJoinability(applied)); err != nil {
 		return fmt.Errorf("update EOS party: %w", err)
 	}
 
@@ -207,22 +228,20 @@ func (p *ClientParty) editMemberMeta(ctx context.Context, edit func(party.Meta) 
 // applies to parties that are created or joined later, until
 // [Client.Disconnect] is called.
 func (p *ClientParty) SetOutfit(ctx context.Context, id string, variants ...int) error {
-	changed, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetOutfit(id, variants...) })
-	if err != nil {
+	if _, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetOutfit(id, variants...) }); err != nil {
 		return err
 	}
-	p.client.party.member.remember(changed)
+	p.client.party.member.rememberOutfit(id, variants)
 	return nil
 }
 
 // SetLevel changes the level that is displayed for the account. Like the outfit,
 // it also applies to later parties.
 func (p *ClientParty) SetLevel(ctx context.Context, level int) error {
-	changed, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetLevel(level) })
-	if err != nil {
+	if _, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetLevel(level) }); err != nil {
 		return err
 	}
-	p.client.party.member.remember(changed)
+	p.client.party.member.rememberLevel(level)
 	return nil
 }
 

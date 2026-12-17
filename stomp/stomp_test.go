@@ -84,13 +84,14 @@ func TestNegotiateHeartbeat(t *testing.T) {
 // serverConn is the server's side of a connection that was just subscribed.
 type serverConn struct {
 	t             *testing.T
+	ctx           context.Context
 	ws            *websocket.Conn
 	authorization string
 }
 
 func (s *serverConn) sendMessage(body string) {
 	data := frame{Command: commandMessage, Headers: map[string]string{"subscription": "x"}, Body: []byte(body)}.encode()
-	if err := s.ws.Write(context.Background(), websocket.MessageText, data); err != nil {
+	if err := s.ws.Write(s.ctx, websocket.MessageText, data); err != nil {
 		s.t.Error(err)
 	}
 }
@@ -129,7 +130,7 @@ func newServer(t *testing.T, handle func(n int, conn *serverConn)) string {
 				t.Errorf("destination = %q", got)
 			}
 		}
-		handle(n, &serverConn{t, ws, r.Header.Get("Authorization")})
+		handle(n, &serverConn{t, r.Context(), ws, r.Header.Get("Authorization")})
 	}))
 	t.Cleanup(srv.Close)
 	return srv.URL
@@ -165,15 +166,15 @@ func TestClientReconnects(t *testing.T) {
 			conn.sendMessage(`{"type": "party.v2.MEMBER_KICKED", "payload": {"party_id": "party", "account_id": "member"}}`)
 			conn.sendMessage(`{"type": "something.new", "payload": {"a": 1}}`)
 			data := frame{Command: commandError, Body: []byte(`{"message": "expired", "statusCode": 4019}`)}.encode()
-			_ = conn.ws.Write(context.Background(), websocket.MessageText, data)
+			_ = conn.ws.Write(conn.ctx, websocket.MessageText, data)
 			return
 		}
 		// Wait for the client to say goodbye.
-		_, data, _ := conn.ws.Read(context.Background())
+		_, data, _ := conn.ws.Read(conn.ctx)
 		if !strings.HasPrefix(string(data), commandDisconnect) {
 			t.Errorf("expected %s, got %q", commandDisconnect, data)
 		}
-		_, _, err := conn.ws.Read(context.Background())
+		_, _, err := conn.ws.Read(conn.ctx)
 		if status := websocket.CloseStatus(err); status != websocket.StatusNormalClosure {
 			t.Errorf("close status = %v (%v)", status, err)
 		}
@@ -248,4 +249,30 @@ func TestOpenFails(t *testing.T) {
 		}
 	}
 	client.Close()
+}
+
+func TestEdgeCases(t *testing.T) {
+	// Frame encoding automatically adds content-length for bodies containing NUL.
+	f := frame{Command: commandMessage, Body: []byte("a\x00b")}
+	decoded, err := decodeFrames(f.encode())
+	if err != nil || len(decoded) != 1 || string(decoded[0].Body) != "a\x00b" {
+		t.Fatalf("round-trip NUL body = %+v, %v", decoded, err)
+	}
+
+	// Null payload is rejected as missing payload instead of emitting a zero-value event.
+	env := Envelope{Type: "social.chat.v1.NEW_WHISPER", Payload: json.RawMessage("null")}
+	if _, err := env.event(); err == nil {
+		t.Error("expected error for null payload")
+	}
+
+	// ServerError omits zero status code.
+	if got := (&ServerError{Message: "boom"}).Error(); got != "EOS Connect: boom" {
+		t.Errorf("ServerError.Error() = %q", got)
+	}
+	if got := (&ServerError{}).Error(); got != "EOS Connect: unknown error" {
+		t.Errorf("empty ServerError.Error() = %q", got)
+	}
+	if !(&Message{}).SentAt().IsZero() {
+		t.Error("zero Message.SentAt() should be zero")
+	}
 }

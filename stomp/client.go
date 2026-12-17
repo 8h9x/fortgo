@@ -6,6 +6,7 @@
 package stomp
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -45,7 +46,7 @@ type Config struct {
 	// Tokens supplies EOS tokens (not EOS Connect tokens) for DeploymentID.
 	// They must contain the account ID. Required.
 	Tokens auth.TokenSource
-	// OnEvent is called with each event, one at a time. Required.
+	// OnEvent is called with each event, one at a time. If nil, events are discarded.
 	OnEvent func(event events.Event)
 
 	DeploymentID string       // default: consts.DeploymentIDLiveFN
@@ -132,7 +133,11 @@ type ServerError struct {
 }
 
 func (e *ServerError) Error() string {
-	return fmt.Sprintf("EOS Connect: %s (status %d)", e.Message, e.StatusCode)
+	msg := cmp.Or(e.Message, "unknown error")
+	if e.StatusCode == 0 {
+		return "EOS Connect: " + msg
+	}
+	return fmt.Sprintf("EOS Connect: %s (status %d)", msg, e.StatusCode)
 }
 
 // conn is the state of a single connection.
@@ -142,12 +147,12 @@ type conn struct {
 	token  *auth.Token
 	// IDs of the two subscriptions, which the connection IDs are made of.
 	public, private  string
-	ready            func() // nil once called
+	ready            func() bool // nil once called
 	heartbeatStarted bool
 	seen             recentIDs
 }
 
-func (c *Client) serve(ctx context.Context, ready func()) (err error) {
+func (c *Client) serve(ctx context.Context, ready func() bool) (err error) {
 	if c.cfg.Tokens == nil {
 		return auth.ErrNotAuthenticated
 	}
@@ -155,7 +160,7 @@ func (c *Client) serve(ctx context.Context, ready func()) (err error) {
 	if err != nil {
 		return fmt.Errorf("get token: %w", err)
 	}
-	if token.AccountID == "" {
+	if token == nil || token.AccountID == "" {
 		return errors.New("token does not contain an account ID")
 	}
 
@@ -333,10 +338,12 @@ func (s *conn) handleConnected(envelope Envelope) error {
 		Private: envelope.ConnectionID + "#" + s.private,
 	}
 	s.client.setConnectionIDs(ids)
-	s.client.session.Emit(&Connected{ids})
 	ready := s.ready
 	s.ready = nil
-	ready()
+	if !ready() {
+		return nil
+	}
+	s.client.session.Emit(&Connected{ids})
 	return nil
 }
 

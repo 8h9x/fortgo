@@ -50,8 +50,9 @@ func WithLogger(logger *slog.Logger) Option {
 // WithTokenGrant sets how to log in. The grant is used once there is no valid
 // token and no refresh token.
 func WithTokenGrant(tokenGrant auth.TokenGrant) Option {
+	cloned := tokenGrant.Clone()
 	return func(cfg *config) {
-		cfg.tokenGrant = tokenGrant
+		cfg.tokenGrant = cloned
 	}
 }
 
@@ -141,6 +142,7 @@ func WithSTOMP() Option {
 // using [Client.SetPresence].
 func WithPresence(update presence.Update) Option {
 	update.Props = maps.Clone(update.Props)
+	update.Connection.Props = maps.Clone(update.Connection.Props)
 	return func(cfg *config) {
 		cfg.presence = update
 	}

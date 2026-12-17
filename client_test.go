@@ -27,6 +27,9 @@ type fakeEpic struct {
 }
 
 func (f *fakeEpic) RoundTrip(r *http.Request) (*http.Response, error) {
+	if err := r.Context().Err(); err != nil {
+		return nil, err // like a real transport
+	}
 	if r.Body == nil {
 		r.Body = http.NoBody
 	}
@@ -325,25 +328,37 @@ func TestNotAuthenticated(t *testing.T) {
 
 func TestPresencePropsAreCloned(t *testing.T) {
 	initial := map[string]string{"k": "v1"}
-	client, epic := newTestClient(t, WithPresence(presence.Update{Status: presence.StatusOnline, Props: initial}))
+	initialConn := map[string]string{"ck": "cv1"}
+	client, epic := newTestClient(t, WithPresence(presence.Update{
+		Status:     presence.StatusOnline,
+		Props:      initial,
+		Connection: presence.Connection{Props: initialConn},
+	}))
 	published := useSTOMPServer(t, client, epic, 0)
 
-	// Mutating the caller's map after WithPresence must not race or affect published presence.
+	// Mutating the caller's maps after WithPresence must not race or affect published presence.
 	initial["k"] = "mutated"
+	initialConn["ck"] = "mutated"
 	if err := client.OpenSTOMP(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	defer client.CloseSTOMP()
-	if body := <-published; !strings.Contains(body, `"k":"v1"`) {
-		t.Errorf("presence = %s, want k=v1", body)
+	if body := <-published; !strings.Contains(body, `"k":"v1"`) || !strings.Contains(body, `"ck":"cv1"`) {
+		t.Errorf("presence = %s, want k=v1 and ck=cv1", body)
 	}
 
 	nextProps := map[string]string{"k": "v2"}
-	if err := client.SetPresence(t.Context(), presence.Update{Status: presence.StatusAway, Props: nextProps}); err != nil {
+	nextConn := map[string]string{"ck": "cv2"}
+	if err := client.SetPresence(t.Context(), presence.Update{
+		Status:     presence.StatusAway,
+		Props:      nextProps,
+		Connection: presence.Connection{Props: nextConn},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	nextProps["k"] = "mutated2"
-	if body := <-published; !strings.Contains(body, `"k":"v2"`) {
-		t.Errorf("presence = %s, want k=v2", body)
+	nextConn["ck"] = "mutated2"
+	if body := <-published; !strings.Contains(body, `"k":"v2"`) || !strings.Contains(body, `"ck":"cv2"`) {
+		t.Errorf("presence = %s, want k=v2 and ck=cv2", body)
 	}
 }

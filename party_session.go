@@ -43,7 +43,7 @@ type PartyConfig struct {
 // partyState tracks the party the client has created or joined. Friends can
 // only join while the client keeps it alive and advertises it in its presence.
 type partyState struct {
-	mu      sync.Mutex         // held while joining, leaving and refreshing
+	mu      sync.RWMutex       // held while joining, leaving and refreshing
 	lobbyID string             // empty if there is no party
 	keep    bool               // whether to create another party if there is none
 	stop    context.CancelFunc // ends maintainParty, nil if it is not running
@@ -65,28 +65,57 @@ type partyState struct {
 
 // memberState holds the metadata that is kept when entering another party.
 type memberState struct {
-	mu   sync.Mutex
-	meta party.Meta
+	mu             sync.Mutex
+	outfitSet      bool
+	outfitID       string
+	outfitVariants []int
+	levelSet       bool
+	level          int
 }
 
-func (s *memberState) remember(changed party.Meta) {
+func (s *memberState) rememberOutfit(id string, variants []int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.meta = applyMeta(s.meta, party.MetaUpdate{Update: changed})
+	s.outfitSet = true
+	s.outfitID = id
+	s.outfitVariants = slices.Clone(variants)
 }
 
-// apply adds the metadata to meta.
+func (s *memberState) rememberLevel(level int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.levelSet = true
+	s.level = level
+}
+
+// apply adds the remembered settings to meta.
 func (s *memberState) apply(meta party.Meta) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	maps.Copy(meta, s.meta)
+	outfitSet, outfitID, outfitVariants := s.outfitSet, s.outfitID, slices.Clone(s.outfitVariants)
+	levelSet, level := s.levelSet, s.level
+	s.mu.Unlock()
+
+	if outfitSet {
+		if err := meta.SetOutfit(outfitID, outfitVariants...); err != nil {
+			return err
+		}
+	}
+	if levelSet {
+		if err := meta.SetLevel(level); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
 func (s *memberState) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.meta = nil
+	s.outfitSet = false
+	s.outfitID = ""
+	s.outfitVariants = nil
+	s.levelSet = false
+	s.level = 0
 }
 
 // CreateParty creates a party and leaves the current one, if any. This requires
@@ -99,7 +128,7 @@ func (c *Client) CreateParty(ctx context.Context, config PartyConfig) (*ClientPa
 
 	p, err := c.createParty(ctx, config)
 	if err != nil {
-		c.logPartyError("create party", c.ensureParty(ctx)) // may have left the previous one
+		c.ensurePartyBackground() // may have left the previous one
 	}
 	return p, err
 }
@@ -108,7 +137,7 @@ func (c *Client) CreateParty(ctx context.Context, config PartyConfig) (*ClientPa
 // of an EOS party, as contained in invites, or of its lobby. It has the same
 // requirements as [Client.CreateParty].
 func (c *Client) JoinParty(ctx context.Context, partyID string) (*ClientParty, error) {
-	if partyID == "" {
+	if party.EOSPartyID(partyID) == "" {
 		return nil, errors.New("join party: no party ID")
 	}
 	c.party.mu.Lock()
@@ -116,7 +145,7 @@ func (c *Client) JoinParty(ctx context.Context, partyID string) (*ClientParty, e
 
 	p, err := c.enterParty(ctx, partyID, PartyConfig{Privacy: party.PrivacyPublic, MaxSize: defaultPartySize})
 	if err != nil {
-		c.logPartyError("create party", c.ensureParty(ctx)) // may have left the previous one
+		c.ensurePartyBackground() // may have left the previous one
 		return nil, fmt.Errorf("join party: %w", err)
 	}
 	return p, nil
@@ -127,7 +156,9 @@ func (c *Client) JoinParty(ctx context.Context, partyID string) (*ClientParty, e
 
 func (c *Client) createParty(ctx context.Context, config PartyConfig) (*ClientParty, error) {
 	config.Privacy = cmp.Or(config.Privacy, party.PrivacyPublic)
-	config.MaxSize = cmp.Or(config.MaxSize, defaultPartySize)
+	if config.MaxSize <= 0 {
+		config.MaxSize = defaultPartySize
+	}
 	p, err := c.enterParty(ctx, "", config)
 	if err != nil {
 		return nil, fmt.Errorf("create party: %w", err)
@@ -187,6 +218,7 @@ func (c *Client) enterParty(ctx context.Context, partyID string, config PartyCon
 			return nil, err
 		}
 		eosPartyID = created.ID
+		c.party.chatReportable.Store(created.Reportable)
 	} else if err := c.Services.EOS.JoinParty(ctx, eosPartyID, me.ID, connection); err != nil {
 		return nil, err
 	}
@@ -264,8 +296,6 @@ func (p *ClientParty) initialize(ctx context.Context, config party.Config, priva
 // leaveParties leaves all parties of the account, including those this client
 // does not know about.
 func (c *Client) leaveParties(ctx context.Context, accountID string) error {
-	c.party.lobbyID = ""
-
 	lobbies, err := c.Services.Party.GetUser(ctx, accountID)
 	if err != nil {
 		return err
@@ -274,7 +304,11 @@ func (c *Client) leaveParties(ctx context.Context, accountID string) error {
 		if err := c.Services.Party.Remove(ctx, lobby.ID, accountID); err != nil && !isPartyGone(err) {
 			return err
 		}
+		if c.party.lobbyID == lobby.ID {
+			c.party.lobbyID = ""
+		}
 	}
+	c.party.lobbyID = ""
 
 	// Leaving the lobby may have disbanded the party already.
 	current, err := c.currentEOSParty(ctx, accountID)
@@ -326,6 +360,28 @@ func isPartyGone(err error) bool {
 	return apiErr.StatusCode == http.StatusNotFound
 }
 
+func (c *Client) stopMaintainParty() {
+	if c.party.stop != nil {
+		c.party.stop()
+		c.party.stop = nil
+	}
+}
+
+func (c *Client) ensurePartyAction() string {
+	if c.party.keep {
+		return "create party"
+	}
+	return "clear party presence"
+}
+
+// ensurePartyBackground calls ensureParty even if the caller's context is done,
+// as the previous party may have been left already.
+func (c *Client) ensurePartyBackground() {
+	ctx, cancel := context.WithTimeout(c.backgroundContext(), partyBackgroundTimeout)
+	defer cancel()
+	c.logPartyError(c.ensurePartyAction(), c.ensureParty(ctx))
+}
+
 // ensureParty creates a party if there is none but the account is supposed to
 // always have one.
 func (c *Client) ensureParty(ctx context.Context) error {
@@ -339,6 +395,8 @@ func (c *Client) ensureParty(ctx context.Context) error {
 		}
 		return errors.Join(err, c.setPresenceParty(ctx, nil))
 	}
+	// maintainParty ends by itself. ctx may be its own, so it must not be stopped
+	// before the presence was updated.
 	return c.setPresenceParty(ctx, nil)
 }
 
@@ -366,6 +424,7 @@ func (c *Client) publishParty(ctx context.Context) error {
 	if current == nil || current.ID != party.EOSPartyID(c.party.lobbyID) {
 		return errPartyLost
 	}
+	c.party.chatReportable.Store(current.Reportable)
 	me, err := c.Me(ctx)
 	if err != nil {
 		return err
@@ -496,6 +555,11 @@ func (c *Client) maintainParty(ctx context.Context) {
 			c.party.mu.Unlock()
 			return
 		}
+		if c.party.lobbyID == "" && !c.party.keep {
+			c.stopMaintainParty()
+			c.party.mu.Unlock()
+			return
+		}
 		c.keepPartyAlive(ctx)
 		if ctx.Err() != nil {
 			c.party.mu.Unlock()
@@ -503,10 +567,7 @@ func (c *Client) maintainParty(ctx context.Context) {
 		}
 		done := c.party.lobbyID == "" && !c.party.keep
 		if done {
-			if c.party.stop != nil {
-				c.party.stop()
-				c.party.stop = nil
-			}
+			c.stopMaintainParty()
 		}
 		c.party.mu.Unlock()
 		if done {
@@ -533,7 +594,7 @@ func (c *Client) keepPartyAlive(ctx context.Context) {
 		}
 		c.party.lobbyID = ""
 	}
-	c.logPartyError("create party", c.ensureParty(ctx))
+	c.logPartyError(c.ensurePartyAction(), c.ensureParty(ctx))
 }
 
 // handlePartyEvent reacts to events that affect the party. It does not block
@@ -547,6 +608,7 @@ func (c *Client) handlePartyEvent(event events.Event) {
 			c.party.chatReportable.Store(e.Reportable)
 		}
 	case *stomp.PartyUpdated:
+		c.party.chatReportable.Store(e.Reportable)
 		c.schedulePartyUpdate(e.PartyID, false)
 	case *stomp.PartyMemberJoined:
 		c.schedulePartyUpdate(e.PartyID, false)
@@ -591,6 +653,9 @@ func (c *Client) runPartyUpdates() {
 		if !c.party.updatePending || c.party.updateCtx == nil || c.party.updateCtx.Err() != nil {
 			c.party.updatePending = false
 			c.party.updateRunning = false
+			c.party.updateReconnect = false
+			c.party.updatePartyID = ""
+			c.party.updateCtx = nil
 			c.party.updateMu.Unlock()
 			return
 		}
@@ -606,13 +671,9 @@ func (c *Client) runPartyUpdates() {
 	}
 }
 
-// updateParty refreshes the current party, if its ID is eosPartyID or that is
-// empty. reconnect must be set after a connection was established, to associate
-// it with the party. It is called without holding the lock.
-func (c *Client) updateParty(eosPartyID string, reconnect bool) {
-	c.updatePartyContext(c.backgroundContext(), eosPartyID, reconnect)
-}
-
+// updatePartyContext refreshes the current party, if its ID is eosPartyID or
+// that is empty. reconnect must be set after a connection was established, to
+// associate it with the party. It is called without holding the lock.
 func (c *Client) updatePartyContext(ctx context.Context, eosPartyID string, reconnect bool) {
 	ctx, cancel := context.WithTimeout(ctx, partyBackgroundTimeout)
 	defer cancel()
@@ -684,10 +745,7 @@ func (c *Client) closeParty(ctx context.Context) error {
 	c.party.mu.Lock()
 	defer c.party.mu.Unlock()
 	c.party.keep = false
-	if c.party.stop != nil {
-		c.party.stop()
-		c.party.stop = nil
-	}
+	c.stopMaintainParty()
 	if c.party.lobbyID == "" {
 		return nil
 	}

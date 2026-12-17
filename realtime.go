@@ -109,6 +109,7 @@ func (s *presenceState) clear() {
 // Properties that identify the game are added unless update contains them.
 func (c *Client) SetPresence(ctx context.Context, update presence.Update) error {
 	update.Props = maps.Clone(update.Props)
+	update.Connection.Props = maps.Clone(update.Connection.Props)
 	c.presence.mu.Lock()
 	defer c.presence.mu.Unlock()
 	c.presence.update = &update

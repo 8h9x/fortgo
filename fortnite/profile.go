@@ -1,6 +1,7 @@
 package fortnite
 
 import (
+	"cmp"
 	"context"
 	"net/http"
 	"net/url"
@@ -88,10 +89,12 @@ func WithLeanResponse() ProfileOption {
 // WithOmissionGroups leaves groups of data out of the response, which makes it
 // smaller. The resulting profile is incomplete. It can be used more than once.
 func WithOmissionGroups(groups ...OmissionGroup) ProfileOption {
+	names := make([]string, len(groups))
+	for i, group := range groups {
+		names[i] = string(group)
+	}
 	return func(cfg *profileConfig) {
-		for _, group := range groups {
-			cfg.omit = append(cfg.omit, string(group))
-		}
+		cfg.omit = append(cfg.omit, names...)
 	}
 }
 
@@ -123,7 +126,7 @@ func (c *Client) ProfileOperation(ctx context.Context, accountID, operation stri
 		payload = struct{}{}
 	}
 	return request.Do[mcp.Response](ctx, c.HTTPClient, http.MethodPost, consts.FortniteMCPService,
-		request.Path("fortnite/api/game/v2/profile/%s/%s/%s", accountID, string(cfg.route), operation),
+		request.Path("fortnite/api/game/v2/profile/%s/%s/%s", accountID, string(cmp.Or(cfg.route, ProfileRouteClient)), operation),
 		request.WithQueryParameters(query),
 		request.WithJSONBody(payload))
 }

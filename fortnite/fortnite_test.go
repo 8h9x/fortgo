@@ -20,8 +20,10 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { retu
 
 func TestProfileOptions(t *testing.T) {
 	var got url.Values
+	var gotPath string
 	client := New(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
 		got = r.URL.Query()
+		gotPath = r.URL.Path
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}")), Request: r}, nil
 	})})
 
@@ -31,6 +33,7 @@ func TestProfileOptions(t *testing.T) {
 		want url.Values
 	}{
 		{"default", nil, url.Values{"profileId": {"athena"}, "rvn": {"-1"}}},
+		{"empty route falls back to client", []ProfileOption{WithRoute("")}, url.Values{"profileId": {"athena"}, "rvn": {"-1"}}},
 		{
 			"all",
 			[]ProfileOption{
@@ -54,6 +57,9 @@ func TestProfileOptions(t *testing.T) {
 			}
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("query = %v, want %v", got, tt.want)
+			}
+			if gotPath != "/fortnite/api/game/v2/profile/account/client/QueryProfile" {
+				t.Errorf("path = %s", gotPath)
 			}
 		})
 	}
@@ -115,6 +121,12 @@ func TestPutModularCosmeticLoadoutPayload(t *testing.T) {
 	var empty PutModularCosmeticLoadoutPayload
 	if err := json.Unmarshal([]byte(`{"loadoutType":"CosmeticLoadout:LoadoutSchema_Wraps","presetId":1}`), &empty); err != nil || empty.PresetID != 1 {
 		t.Errorf("unmarshal empty loadoutData = %+v, %v", empty, err)
+	}
+
+	// Nil Slots encodes as [] instead of null.
+	nilSlots, err := json.Marshal(PutModularCosmeticLoadoutPayload{LoadoutType: LoadoutTypeWraps, PresetID: 1})
+	if err != nil || !strings.Contains(string(nilSlots), `\"slots\":[]`) {
+		t.Errorf("nil slots marshal = %s, %v", nilSlots, err)
 	}
 }
 

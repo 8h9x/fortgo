@@ -1,6 +1,7 @@
 package stomp
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"time"
@@ -53,7 +54,7 @@ func (e Envelope) event() (events.Event, error) {
 	if !ok {
 		return &UnknownMessage{e}, nil
 	}
-	if len(e.Payload) == 0 {
+	if len(e.Payload) == 0 || bytes.Equal(bytes.TrimSpace(e.Payload), []byte("null")) {
 		return nil, errors.New("missing payload")
 	}
 	return decode(e.Payload)
@@ -105,8 +106,11 @@ type MessageData struct {
 	Time     int64  `json:"time"` // in milliseconds
 }
 
-// SentAt returns when the message was sent.
+// SentAt returns when the message was sent, or the zero time if unset.
 func (m *Message) SentAt() time.Time {
+	if m.Message.Time == 0 {
+		return time.Time{}
+	}
 	return time.UnixMilli(m.Message.Time)
 }
 

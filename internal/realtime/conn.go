@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/8h9x/fortgo/auth"
@@ -11,7 +12,8 @@ import (
 )
 
 const (
-	writeTimeout = 15 * time.Second
+	writeTimeout   = 15 * time.Second
+	goodbyeTimeout = 3 * time.Second
 	// More than enough for any message, which are usually a few KiB.
 	maxMessageSize = 4 << 20
 )
@@ -68,18 +70,20 @@ func Dial(ctx context.Context, cfg DialConfig, tokens auth.TokenSource, accessTo
 	closed := make(chan struct{})
 	unregister := context.AfterFunc(ctx, func() {
 		defer close(closed)
-		if len(cfg.Goodbye) > 0 {
-			_ = c.Write(cfg.Goodbye)
+		if len(cfg.Goodbye) > 0 && c.ctx.Err() == nil {
+			writeCtx, writeCancel := context.WithTimeout(c.ctx, goodbyeTimeout)
+			_ = ws.Write(writeCtx, websocket.MessageText, cfg.Goodbye)
+			writeCancel()
 		}
 		_ = ws.Close(websocket.StatusNormalClosure, "")
 	})
-	c.release = func() {
+	c.release = sync.OnceFunc(func() {
 		if !unregister() {
 			<-closed
 		}
 		cancel(nil)
 		_ = ws.CloseNow()
-	}
+	})
 	return c, nil
 }
 

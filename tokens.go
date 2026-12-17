@@ -105,7 +105,7 @@ type identifiedTokenSource struct {
 
 func (s identifiedTokenSource) Token(ctx context.Context) (*auth.Token, error) {
 	tok, err := s.TokenSource.Token(ctx)
-	if err != nil || tok.AccountID != "" {
+	if err != nil || tok == nil || tok.AccountID != "" {
 		return tok, err
 	}
 	accountID, err := s.client.accountID(ctx)

@@ -1,8 +1,11 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
+	"net/textproto"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/8h9x/fortgo/request"
@@ -31,8 +34,12 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 
 	r = r.Clone(r.Context())
+	if r.Header == nil {
+		r.Header = make(http.Header)
+	}
 	if t.Header != nil {
 		for key, values := range t.Header() {
+			key = textproto.CanonicalMIMEHeaderKey(key)
 			if _, ok := r.Header[key]; !ok {
 				r.Header[key] = slices.Clone(values)
 			}
@@ -44,6 +51,9 @@ func (t *Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 
 	token, err := t.Source.Token(r.Context())
+	if err == nil && (token == nil || token.AccessToken == "") {
+		err = errors.New("token source returned an empty token")
+	}
 	if err != nil {
 		// RoundTrip must close the body even when it fails.
 		if r.Body != nil {
@@ -70,7 +80,9 @@ func leftOrigin(r *http.Request) bool {
 		return false
 	}
 	for resp := r.Response; resp != nil; resp = resp.Request.Response {
-		if resp.Request == nil || resp.Request.URL == nil || resp.Request.URL.Scheme != r.URL.Scheme || resp.Request.URL.Host != r.URL.Host {
+		if resp.Request == nil || resp.Request.URL == nil ||
+			!strings.EqualFold(resp.Request.URL.Scheme, r.URL.Scheme) ||
+			!strings.EqualFold(resp.Request.URL.Host, r.URL.Host) {
 			return true
 		}
 	}

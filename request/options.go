@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
@@ -11,11 +12,13 @@ import (
 	"strings"
 )
 
-// WithBody sets the request body and its content type.
+// WithBody sets the request body and, if non-empty, its content type.
 func WithBody(body io.Reader, contentType string) Option {
 	return func(cfg *requestConfig) error {
 		cfg.body = body
-		cfg.header.Set("Content-Type", contentType)
+		if contentType != "" {
+			cfg.header.Set("Content-Type", contentType)
+		}
 		return nil
 	}
 }
@@ -38,14 +41,26 @@ func WithQueryParameters(query url.Values) Option {
 
 // WithFormBody sends values as a URL encoded form.
 func WithFormBody(values url.Values) Option {
-	return WithBody(strings.NewReader(values.Encode()), "application/x-www-form-urlencoded")
+	encoded := values.Encode()
+	return func(cfg *requestConfig) error {
+		return WithBody(strings.NewReader(encoded), "application/x-www-form-urlencoded")(cfg)
+	}
 }
 
-// WithJSONBody sends v encoded as JSON. Pass a [json.RawMessage] to send JSON
-// that is already encoded.
+// jsonOptions make JSON bodies the same as those of [json.Marshal], except that
+// nil slices and maps are empty instead of null, as the endpoints take arrays
+// and objects there.
+var jsonOptions = jsonv2.JoinOptions(
+	json.DefaultOptionsV1(),
+	jsonv2.FormatNilSliceAsNull(false),
+	jsonv2.FormatNilMapAsNull(false),
+)
+
+// WithJSONBody sends v encoded as JSON. Nil slices and maps are sent as empty
+// ones. Pass a [json.RawMessage] to send JSON that is already encoded.
 func WithJSONBody(v any) Option {
 	return func(cfg *requestConfig) error {
-		data, err := json.Marshal(v)
+		data, err := jsonv2.Marshal(v, jsonOptions)
 		if err != nil {
 			return fmt.Errorf("marshal JSON body: %w", err)
 		}
@@ -55,7 +70,9 @@ func WithJSONBody(v any) Option {
 
 // WithTextBody sends text verbatim.
 func WithTextBody(text string) Option {
-	return WithBody(strings.NewReader(text), "text/plain")
+	return func(cfg *requestConfig) error {
+		return WithBody(strings.NewReader(text), "text/plain")(cfg)
+	}
 }
 
 // WithBearerToken authorizes the request with accessToken instead of the

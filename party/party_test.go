@@ -73,4 +73,16 @@ func TestMetaHelpers(t *testing.T) {
 	if m[MetaSquadInformation] == "" {
 		t.Error("missing squad information")
 	}
+
+	// SetOutfit must not partially mutate m if metaLoadoutMeta is malformed.
+	bad := Meta{
+		metaLoadout:     `{"MpLoadout1":{"s":{"ac":{"i":"Old","v":[]}}}}`,
+		metaLoadoutMeta: `{bad json`,
+	}
+	if err := bad.SetOutfit("New"); err == nil {
+		t.Error("expected error for malformed metaLoadoutMeta")
+	}
+	if bad[metaLoadout] != `{"MpLoadout1":{"s":{"ac":{"i":"Old","v":[]}}}}` {
+		t.Errorf("metaLoadout was mutated on error: %s", bad[metaLoadout])
+	}
 }

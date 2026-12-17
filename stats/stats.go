@@ -80,14 +80,14 @@ func (c *Client) GetStats(ctx context.Context, accountID string, window Window) 
 
 // Query returns the given stats, or all of them if there are none, of several
 // accounts. Accounts whose stats are private are omitted.
-func (c *Client) Query(ctx context.Context, accountIDs []string, window Window, stats ...string) ([]AccountStats, error) {
+func (c *Client) Query(ctx context.Context, accountIDs []string, window Window, statNames ...string) ([]AccountStats, error) {
 	start, end := window.unix()
 	return c.query(ctx, nil, queryPayload{
 		AppID:     "Fortnite",
 		StartDate: start,
 		EndDate:   end,
 		Owners:    accountIDs,
-		Stats:     stats,
+		Stats:     statNames,
 	})
 }
 
@@ -103,8 +103,8 @@ func (c *Client) QueryCategory(ctx context.Context, accountIDs []string, window 
 }
 
 func (c *Client) query(ctx context.Context, query url.Values, payload queryPayload) ([]AccountStats, error) {
-	if payload.Owners == nil {
-		payload.Owners = []string{}
+	if len(payload.Owners) == 0 {
+		return nil, nil
 	}
 	return request.Do[[]AccountStats](ctx, c.HTTPClient, http.MethodPost, consts.StatsService,
 		"statsproxy/api/statsv2/query",

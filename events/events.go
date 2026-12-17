@@ -10,7 +10,7 @@ import (
 	"sync"
 )
 
-// Event is a pointer to a struct, such as *xmpp.FriendAdded.
+// Event is a pointer to a struct, such as *xmpp.FriendUpdated.
 type Event any
 
 // Listener receives events of any type.
@@ -29,8 +29,11 @@ func (l *listenerFunc[E]) OnEvent(event Event) {
 }
 
 // NewListenerFunc returns a Listener that calls f for events of type E. Use
-// [Event] as the type to receive all of them.
+// [Event] as the type to receive all of them. It returns nil if f is nil.
 func NewListenerFunc[E Event](f func(event E)) Listener {
+	if f == nil {
+		return nil
+	}
 	return &listenerFunc[E]{f}
 }
 
@@ -56,7 +59,9 @@ func (m *Manager) AddListeners(listeners ...Listener) {
 }
 
 // RemoveListeners removes listeners that were registered before. The same
-// values that were passed to AddListeners must be used.
+// values that were passed to AddListeners must be used; listeners must be
+// comparable (such as pointers or those returned by [NewListenerFunc]) to be
+// removed.
 func (m *Manager) RemoveListeners(listeners ...Listener) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -71,11 +76,11 @@ func listenersEqual(a, b Listener) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
-	ta, tb := reflect.TypeOf(a), reflect.TypeOf(b)
-	if ta != tb || !ta.Comparable() {
+	va, vb := reflect.ValueOf(a), reflect.ValueOf(b)
+	if va.Type() != vb.Type() || !va.Comparable() || !vb.Comparable() {
 		return false
 	}
-	return a == b
+	return va.Equal(vb)
 }
 
 // Dispatch calls all listeners in the order they were added and returns when
