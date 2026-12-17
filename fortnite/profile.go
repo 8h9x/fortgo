@@ -38,10 +38,24 @@ const (
 	ProfileRouteDedicatedServer ProfileRoute = "dedicated_server" // not available to players
 )
 
+// OmissionGroup is a kind of data that can be left out of a profile.
+type OmissionGroup string
+
+// Groups the game leaves out of [ProfileAthena]. There may be others.
+const (
+	OmissionGroupLocker                OmissionGroup = "Locker"
+	OmissionGroupConditionalAction     OmissionGroup = "conditional-action"
+	OmissionGroupCosmeticVariantToken  OmissionGroup = "cosmetic-variant-token"
+	OmissionGroupQuest                 OmissionGroup = "quest"
+	OmissionGroupRepeatableDailiesCard OmissionGroup = "repeatable-dailies-card"
+	OmissionGroupXPBooster             OmissionGroup = "xp-booster"
+)
+
 type profileConfig struct {
 	route    ProfileRoute
 	revision int
 	lean     bool
+	omit     []string
 }
 
 // ProfileOption configures a profile operation.
@@ -63,10 +77,21 @@ func WithRevision(revision int) ProfileOption {
 	}
 }
 
-// WithLeanResponse omits the changes from the response.
+// WithLeanResponse sets the leanResponse parameter. Epic's services accept it,
+// but its effect is not documented.
 func WithLeanResponse() ProfileOption {
 	return func(cfg *profileConfig) {
 		cfg.lean = true
+	}
+}
+
+// WithOmissionGroups leaves groups of data out of the response, which makes it
+// smaller. The resulting profile is incomplete. It can be used more than once.
+func WithOmissionGroups(groups ...OmissionGroup) ProfileOption {
+	return func(cfg *profileConfig) {
+		for _, group := range groups {
+			cfg.omit = append(cfg.omit, string(group))
+		}
 	}
 }
 
@@ -90,6 +115,9 @@ func (c *Client) ProfileOperation(ctx context.Context, accountID, operation stri
 	}
 	if cfg.lean {
 		query.Set("leanResponse", "true")
+	}
+	if len(cfg.omit) > 0 {
+		query["dataOmissionGroup"] = cfg.omit
 	}
 	if payload == nil {
 		payload = struct{}{}

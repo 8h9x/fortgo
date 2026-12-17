@@ -2,13 +2,62 @@ package fortnite
 
 import (
 	"encoding/json"
+	"io"
 	"maps"
+	"net/http"
+	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/8h9x/fortgo/mcp"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestProfileOptions(t *testing.T) {
+	var got url.Values
+	client := New(&http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		got = r.URL.Query()
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("{}")), Request: r}, nil
+	})})
+
+	tests := []struct {
+		name string
+		opts []ProfileOption
+		want url.Values
+	}{
+		{"default", nil, url.Values{"profileId": {"athena"}, "rvn": {"-1"}}},
+		{
+			"all",
+			[]ProfileOption{
+				WithRevision(5),
+				WithLeanResponse(),
+				WithOmissionGroups(OmissionGroupLocker, OmissionGroupQuest),
+				WithOmissionGroups("other"),
+			},
+			url.Values{
+				"profileId":         {"athena"},
+				"rvn":               {"5"},
+				"leanResponse":      {"true"},
+				"dataOmissionGroup": {"Locker", "quest", "other"},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := client.ProfileOperation(t.Context(), "account", "QueryProfile", ProfileAthena, nil, tt.opts...); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("query = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestQuestObjectives(t *testing.T) {
 	var item mcp.Item

@@ -30,6 +30,7 @@ import (
 	"github.com/8h9x/fortgo/fortnite"
 	"github.com/8h9x/fortgo/friends"
 	"github.com/8h9x/fortgo/fulfillment"
+	"github.com/8h9x/fortgo/hotconfig"
 	"github.com/8h9x/fortgo/interactions"
 	"github.com/8h9x/fortgo/lightswitch"
 	"github.com/8h9x/fortgo/links"
@@ -52,6 +53,7 @@ type ClientServices struct {
 	Fortnite     *fortnite.Client
 	Friend       *friends.Client
 	Fulfillment  *fulfillment.Client
+	Hotconfig    *hotconfig.Client
 	Interactions *interactions.Client
 	Lightswitch  *lightswitch.Client
 	Link         *links.Client
@@ -123,6 +125,7 @@ func NewClient(opts ...Option) *Client {
 		Fortnite:     fortnite.New(accountHTTP),
 		Friend:       friends.New(accountHTTP),
 		Fulfillment:  fulfillment.New(accountHTTP),
+		Hotconfig:    hotconfig.New(accountHTTP),
 		Interactions: interactions.New(accountHTTP),
 		Lightswitch:  lightswitch.New(accountHTTP),
 		Link:         links.New(accountHTTP),

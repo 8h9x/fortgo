@@ -9,8 +9,10 @@ import (
 )
 
 // Profile returns a profile of the account, such as [fortnite.ProfileAthena].
-func (c *Client) Profile(ctx context.Context, profileID mcp.ProfileID) (*mcp.Profile, error) {
-	res, err := c.QueryProfile(ctx, profileID)
+// Use [Client.QueryProfile] for [fortnite.WithRevision], as the response may
+// then not contain the profile.
+func (c *Client) Profile(ctx context.Context, profileID mcp.ProfileID, opts ...fortnite.ProfileOption) (*mcp.Profile, error) {
+	res, err := c.QueryProfile(ctx, profileID, opts...)
 	if err != nil {
 		return nil, err
 	}

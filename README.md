@@ -83,6 +83,13 @@ for id, item := range profile.ItemsOfType(fortnite.ItemTypeHero) {
 }
 ```
 
+Parts of a profile that are not needed can be left out of the response:
+
+```go
+profile, err := client.Profile(ctx, fortnite.ProfileAthena,
+    fortnite.WithOmissionGroups(fortnite.OmissionGroupLocker, fortnite.OmissionGroupQuest))
+```
+
 There is a method for every known operation, such as `client.ClaimQuestReward`. The others can be sent using `client.ProfileOperation`.
 
 Everything can be encoded as well, for example to implement a compatible backend:
