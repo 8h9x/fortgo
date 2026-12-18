@@ -120,6 +120,17 @@ client.AddEventListeners(events.NewListenerFunc(func(e *xmpp.FriendUpdated) {
 err := client.Connect(ctx)
 ```
 
+Each listener receives events one at a time and in order, in a goroutine of its own, so a slow listener only holds up itself. Wrap one in `events.Async` to handle each event in a new goroutine instead, for work that waits and does not depend on the order:
+
+```go
+client.AddEventListeners(events.Async(events.NewListenerFunc(func(e *stomp.PartyMemberJoined) {
+    time.Sleep(3 * time.Second) // until their game loaded the party
+    p, err := client.Party(ctx)
+    // ...
+    err = p.SetEmote(ctx, "EID_Floss")
+})))
+```
+
 Once open, connections are reestablished automatically until `Disconnect` is called. To open or close one at any other time, use `OpenXMPP`, `CloseXMPP`, `OpenSTOMP` and `CloseSTOMP`.
 
 ### Parties

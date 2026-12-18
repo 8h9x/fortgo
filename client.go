@@ -110,6 +110,7 @@ func NewClient(opts ...Option) *Client {
 	cfg.logger = cmp.Or(cfg.logger, slog.Default())
 
 	c := &Client{config: cfg}
+	c.events.Logger = cfg.logger
 	c.header.Store(&http.Header{})
 	c.initTokenSources()
 

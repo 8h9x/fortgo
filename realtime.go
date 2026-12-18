@@ -66,9 +66,10 @@ func (c *Client) EOSConnectionIDs() (stomp.ConnectionIDs, error) {
 }
 
 // AddEventListeners registers listeners for the events of all connections. Use
-// [events.NewListenerFunc] to create them. For each connection, listeners are
-// called one at a time and in order, so long-running work should be done in a
-// separate goroutine.
+// [events.NewListenerFunc] to create them. Each listener receives events one at
+// a time and in order, in a goroutine of its own, so a slow listener only holds
+// up itself. Wrap it in [events.Async] to handle each event in a new goroutine
+// instead, for work that may wait and does not depend on the order.
 func (c *Client) AddEventListeners(listeners ...events.Listener) {
 	c.events.AddListeners(listeners...)
 }
