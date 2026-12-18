@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -535,5 +536,85 @@ func TestPartySendMessage(t *testing.T) {
 	}
 	if want := []bool{false, true, true, false, true}; !slices.Equal(sent, want) {
 		t.Errorf("sent = %v, want %v", sent, want)
+	}
+}
+
+func TestPartyCaptainSettings(t *testing.T) {
+	client, parties, published := newPartyClient(t)
+	if err := client.Connect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p, err := client.CreateParty(t.Context(), PartyConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = p.EditMeta(t.Context(), func(m party.Meta) error {
+		m.SetSquadFill(false)
+		delete(m, "Default:RegionId_s")
+		return m.SetPlaylist("playlist_defaultduo", -1)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetMaxSize(t.Context(), 4); err != nil {
+		t.Fatal(err)
+	}
+	waitForPresence(t, published, `Lobby - 1 / 4`)
+
+	parties.mu.Lock()
+	meta, maxSize := parties.lobby.Meta, parties.lobby.Config.MaxSize
+	parties.lobby.Members = append(parties.lobby.Members, party.Member{AccountID: "friend"})
+	parties.social.Members = append(parties.social.Members, eos.PartyMember{AccountID: "friend"})
+	parties.mu.Unlock()
+	if meta["Default:AthenaSquadFill_b"] != "false" || !strings.Contains(meta["Default:SelectedIsland_j"], `"mnemonic":"playlist_defaultduo"`) {
+		t.Errorf("party meta = %v", meta)
+	}
+	if _, ok := meta["Default:RegionId_s"]; ok {
+		t.Error("deleted key was not removed")
+	}
+	if maxSize != 4 {
+		t.Errorf("max size = %d", maxSize)
+	}
+
+	squad := func() string {
+		parties.mu.Lock()
+		defer parties.mu.Unlock()
+		return parties.lobby.Meta[party.MetaSquadInformation]
+	}
+	if err := p.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetHidden(t.Context(), "friend", true); err != nil {
+		t.Fatal(err)
+	}
+	if s := squad(); strings.Contains(s, "friend") {
+		t.Errorf("hidden member has a position: %s", s)
+	}
+	if err := p.SetHidden(t.Context(), "friend", false); err != nil {
+		t.Fatal(err)
+	}
+	if s := squad(); !strings.Contains(s, "friend") {
+		t.Errorf("shown member has no position: %s", s)
+	}
+}
+
+func TestDiffMeta(t *testing.T) {
+	meta := party.Meta{"keep": "1", "change": "1", "remove": "1"}
+	update, err := diffMeta(meta, func(m party.Meta) error {
+		m["change"] = "2"
+		m["add"] = "1"
+		delete(m, "remove")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := party.MetaUpdate{Update: party.Meta{"change": "2", "add": "1"}, Delete: []string{"remove"}}
+	if !reflect.DeepEqual(update, want) {
+		t.Errorf("update = %+v, want %+v", update, want)
+	}
+	if meta["change"] != "1" || meta["remove"] != "1" {
+		t.Errorf("original meta was modified: %v", meta)
 	}
 }

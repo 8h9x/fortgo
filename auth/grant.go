@@ -119,8 +119,8 @@ func TokenGrantRefreshToken(refreshToken string) TokenGrant {
 	}
 }
 
-// TokenGrantAccessToken returns a token-to-token grant for accessToken.
-func TokenGrantAccessToken(accessToken string) TokenGrant {
+// TokenGrantTokenToToken returns a token-to-token grant for accessToken.
+func TokenGrantTokenToToken(accessToken string) TokenGrant {
 	return TokenGrant{
 		"grant_type":   {string(GrantTypeTokenToToken)},
 		"access_token": {accessToken},
@@ -130,9 +130,6 @@ func TokenGrantAccessToken(accessToken string) TokenGrant {
 // IsRepeatableGrant reports whether grant can be re-exchanged multiple times
 // (e.g. when a refresh token expires or is unavailable).
 func IsRepeatableGrant(grant TokenGrant) bool {
-	if grant == nil {
-		return false
-	}
 	switch GrantType(grant.Get("grant_type")) {
 	case GrantTypeDeviceAuth, GrantTypeClientCredentials:
 		return true

@@ -106,6 +106,19 @@ func (c *Client) Remove(ctx context.Context, partyID, memberID string) error {
 		request.Path(basePath+"parties/%s/members/%s", partyID, memberID))
 }
 
+// ConfirmMember lets an account that is waiting for confirmation join a party
+// whose config requires it, which only the captain can do.
+func (c *Client) ConfirmMember(ctx context.Context, partyID, memberID string) error {
+	return request.Exec(ctx, c.HTTPClient, http.MethodPost, consts.PartyService,
+		request.Path(basePath+"parties/%s/members/%s/confirm", partyID, memberID))
+}
+
+// RejectMember is the opposite of [Client.ConfirmMember].
+func (c *Client) RejectMember(ctx context.Context, partyID, memberID string) error {
+	return request.Exec(ctx, c.HTTPClient, http.MethodPost, consts.PartyService,
+		request.Path(basePath+"parties/%s/members/%s/reject", partyID, memberID))
+}
+
 // Promote makes a member the captain of the party.
 func (c *Client) Promote(ctx context.Context, partyID, memberID string) error {
 	return request.Exec(ctx, c.HTTPClient, http.MethodPost, consts.PartyService,

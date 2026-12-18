@@ -25,10 +25,10 @@ func (c *Client) UpdateActiveLoadoutGroup(ctx context.Context, accountID string,
 
 // FetchCosmeticData returns a page of owned cosmetics. limit may be zero to
 // use the default, and nextToken is empty for the first page.
-func (c *Client) FetchCosmeticData(ctx context.Context, accountID string, limit uint8, nextToken string) (CosmeticData, error) {
+func (c *Client) FetchCosmeticData(ctx context.Context, accountID string, limit int, nextToken string) (CosmeticData, error) {
 	query := url.Values{}
 	if limit > 0 {
-		query.Set("limit", strconv.Itoa(int(limit)))
+		query.Set("limit", strconv.Itoa(limit))
 	}
 	if nextToken != "" {
 		query.Set("nextToken", nextToken)

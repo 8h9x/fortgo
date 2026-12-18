@@ -84,7 +84,7 @@ func waitForConfirmAndGetToken(ctx context.Context, authSvc *account.Client, aut
 				auth.TokenTypeEG1,
 			)
 			if err != nil {
-				if request.HasErrorCode(err, consts.ErrorAccountOauthAuthorizationPending) {
+				if request.HasErrorCode(err, consts.ErrorAccountOAuthAuthorizationPending) {
 					log.Println(err)
 					continue
 				}

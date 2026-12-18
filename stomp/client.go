@@ -46,7 +46,9 @@ type Config struct {
 	// Tokens supplies EOS tokens (not EOS Connect tokens) for DeploymentID.
 	// They must contain the account ID. Required.
 	Tokens auth.TokenSource
-	// OnEvent is called with each event, one at a time. If nil, events are discarded.
+	// OnEvent is called with each event, one at a time. If nil, events are
+	// discarded. It must not call Client.Close, which waits for it to return:
+	// close from another goroutine instead.
 	OnEvent func(event events.Event)
 
 	DeploymentID string       // default: consts.DeploymentIDLiveFN

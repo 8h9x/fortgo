@@ -34,19 +34,17 @@ func (c *Client) DeleteDeviceAuth(ctx context.Context, accountID, deviceID strin
 }
 
 // GetExchangeCode creates a code that logs into the same account using another
-// auth client. cfg may be nil.
-func (c *Client) GetExchangeCode(ctx context.Context, cfg *ExchangeCodePayload) (ExchangeResponse, error) {
+// auth client.
+func (c *Client) GetExchangeCode(ctx context.Context, opts ExchangeCodeOptions) (ExchangeResponse, error) {
 	query := url.Values{}
-	if cfg != nil {
-		if cfg.ConsumingClientID != "" {
-			query.Set("consumingClientId", cfg.ConsumingClientID)
-		}
-		if cfg.CodeChallenge != "" {
-			query.Set("codeChallenge", cfg.CodeChallenge)
-		}
-		if cfg.CodeChallengeMethod != "" {
-			query.Set("codeChallengeMethod", string(cfg.CodeChallengeMethod))
-		}
+	if opts.ConsumingClientID != "" {
+		query.Set("consumingClientId", opts.ConsumingClientID)
+	}
+	if opts.CodeChallenge != "" {
+		query.Set("codeChallenge", opts.CodeChallenge)
+	}
+	if opts.CodeChallengeMethod != "" {
+		query.Set("codeChallengeMethod", string(opts.CodeChallengeMethod))
 	}
 	return request.Do[ExchangeResponse](ctx, c.HTTPClient, http.MethodGet, consts.AccountService,
 		"account/api/oauth/exchange",

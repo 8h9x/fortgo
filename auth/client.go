@@ -21,14 +21,14 @@ func NewAuthClient(clientID, secret string) *AuthClient {
 	}
 }
 
-// String returns the client credentials in "id:secret" form.
-func (ac *AuthClient) String() string {
-	return ac.ID + ":" + ac.Secret
+// String returns the client ID, which keeps the secret out of logs.
+func (ac AuthClient) String() string {
+	return ac.ID
 }
 
 // Base64 returns the base64-encoded credentials for HTTP Basic authorization.
-func (ac *AuthClient) Base64() string {
-	return base64.StdEncoding.EncodeToString([]byte(ac.String()))
+func (ac AuthClient) Base64() string {
+	return base64.StdEncoding.EncodeToString([]byte(ac.ID + ":" + ac.Secret))
 }
 
 // Predefined Epic Games OAuth clients. Treat these values as read-only.

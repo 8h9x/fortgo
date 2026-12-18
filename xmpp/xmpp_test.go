@@ -181,8 +181,11 @@ func TestCloseInListener(t *testing.T) {
 	}})
 	done := make(chan struct{})
 	client.session.Dispatch = func(events.Event) {
-		client.Close()
-		close(done)
+		// Close waits for Dispatch to return, so it must not be called here.
+		go func() {
+			client.Close()
+			close(done)
+		}()
 	}
 	if err := client.Open(t.Context()); err != nil {
 		t.Fatal(err)

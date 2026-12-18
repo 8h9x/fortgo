@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/8h9x/fortgo/consts"
 	"github.com/8h9x/fortgo/eos"
@@ -12,8 +13,12 @@ import (
 	"github.com/8h9x/fortgo/request"
 )
 
-// ErrNoParty is returned if the account is not a member of a party.
-var ErrNoParty = errors.New("not in a party")
+var (
+	// ErrNoParty is returned if the account is not a member of a party.
+	ErrNoParty = errors.New("not in a party")
+	// ErrNotCaptain is returned if only the captain can do what was asked.
+	ErrNotCaptain = errors.New("not the party captain")
+)
 
 // How often an update is sent if others keep changing the party meanwhile.
 const maxPartyUpdateAttempts = 3
@@ -121,7 +126,8 @@ func (p *ClientParty) SetPrivacy(ctx context.Context, privacy party.Privacy) err
 	p.Meta = applyMeta(p.Meta, meta)
 	p.Revision++
 
-	if err := p.setEOSJoinability(ctx, eosJoinability(applied)); err != nil {
+	joinability := eosJoinability(applied)
+	if err := p.updateEOSConfig(ctx, func(cfg *eos.PartyConfig) { cfg.Joinability = joinability }); err != nil {
 		return fmt.Errorf("update EOS party: %w", err)
 	}
 
@@ -129,14 +135,27 @@ func (p *ClientParty) SetPrivacy(ctx context.Context, privacy party.Privacy) err
 	return p.Refresh(ctx)
 }
 
-func (p *ClientParty) setEOSJoinability(ctx context.Context, joinability eos.Joinability) error {
+// SetMaxSize changes how many members the party can have, which only the
+// captain can do.
+func (p *ClientParty) SetMaxSize(ctx context.Context, maxSize int) error {
+	if err := p.UpdateConfig(ctx, party.Config{MaxSize: maxSize}); err != nil {
+		return err
+	}
+	if err := p.updateEOSConfig(ctx, func(cfg *eos.PartyConfig) { cfg.MaxSize = maxSize }); err != nil {
+		return fmt.Errorf("update EOS party: %w", err)
+	}
+	p.client.updatePartyContext(ctx, party.EOSPartyID(p.ID), false)
+	return nil
+}
+
+func (p *ClientParty) updateEOSConfig(ctx context.Context, edit func(*eos.PartyConfig)) error {
 	service := p.client.Services.EOS
 	for attempt := 1; ; attempt++ {
 		current, err := service.GetParty(ctx, party.EOSPartyID(p.ID))
 		if err != nil {
 			return err
 		}
-		current.Config.Joinability = joinability
+		edit(&current.Config)
 		_, err = service.UpdateParty(ctx, current.ID, eos.PartyUpdatePayload{
 			Revision: current.Revision,
 			Config:   &current.Config,
@@ -145,6 +164,30 @@ func (p *ClientParty) setEOSJoinability(ctx context.Context, joinability eos.Joi
 			return err
 		}
 	}
+}
+
+// EditMeta changes metadata of the party, which only the captain can do. edit
+// is given a copy of the current metadata, possibly more than once, and what it
+// changes is sent. The setters of [party.Meta] are meant to be used here:
+//
+//	err := p.EditMeta(ctx, func(m party.Meta) error {
+//		m.SetSquadFill(false)
+//		return m.SetPlaylist("playlist_defaultduo", -1)
+//	})
+func (p *ClientParty) EditMeta(ctx context.Context, edit func(party.Meta) error) error {
+	return p.retryIfStale(ctx, func() error {
+		update, err := diffMeta(p.Meta, edit)
+		if err != nil || isEmptyUpdate(update) {
+			return err
+		}
+		err = p.client.Services.Party.Update(ctx, p.ID, party.UpdatePayload{Revision: p.Revision, Meta: update})
+		if err != nil {
+			return err
+		}
+		p.Meta = applyMeta(p.Meta, update)
+		p.Revision++
+		return nil
+	})
 }
 
 // UpdateMeta changes metadata of the party, which only the captain can do.
@@ -197,29 +240,56 @@ func (p *ClientParty) updateMemberMeta(ctx context.Context, update party.MetaUpd
 	return nil
 }
 
-// editMemberMeta sends what edit changes about the metadata of the account's own
-// member, if anything, and returns it.
-func (p *ClientParty) editMemberMeta(ctx context.Context, edit func(party.Meta) error) (party.Meta, error) {
-	var changed party.Meta
-	err := p.retryIfStale(ctx, func() error {
+// EditMemberMeta changes metadata of the account's own member, like
+// [ClientParty.EditMeta] does for the party. Unlike changes made by
+// [ClientParty.SetOutfit] and similar methods, they only apply to this party.
+func (p *ClientParty) EditMemberMeta(ctx context.Context, edit func(party.Meta) error) error {
+	return p.retryIfStale(ctx, func() error {
 		self := p.self()
 		if self == nil {
 			return ErrNoParty
 		}
-		changed = applyMeta(self.Meta, party.MetaUpdate{}) // a copy
-		if err := edit(changed); err != nil {
+		update, err := diffMeta(self.Meta, edit)
+		if err != nil || isEmptyUpdate(update) {
 			return err
 		}
-		maps.DeleteFunc(changed, func(key, value string) bool {
-			old, ok := self.Meta[key]
-			return ok && old == value
-		})
-		if len(changed) == 0 {
-			return nil
-		}
-		return p.updateMemberMeta(ctx, party.MetaUpdate{Update: changed})
+		return p.updateMemberMeta(ctx, update)
 	})
-	return changed, err
+}
+
+// diffMeta calls edit with a copy of meta and returns what it changed.
+func diffMeta(meta party.Meta, edit func(party.Meta) error) (party.MetaUpdate, error) {
+	edited := applyMeta(meta, party.MetaUpdate{}) // a copy
+	if err := edit(edited); err != nil {
+		return party.MetaUpdate{}, err
+	}
+	update := party.MetaUpdate{Update: party.Meta{}}
+	for key, value := range edited {
+		if old, ok := meta[key]; !ok || old != value {
+			update.Update[key] = value
+		}
+	}
+	for key := range meta {
+		if _, ok := edited[key]; !ok {
+			update.Delete = append(update.Delete, key)
+		}
+	}
+	slices.Sort(update.Delete)
+	return update, nil
+}
+
+func isEmptyUpdate(update party.MetaUpdate) bool {
+	return len(update.Update) == 0 && len(update.Delete) == 0
+}
+
+// setRemembered changes the account's own member, also in parties entered
+// later until [Client.Disconnect] is called. key names what edit changes.
+func (p *ClientParty) setRemembered(ctx context.Context, key string, edit func(party.Meta) error) error {
+	if err := p.EditMemberMeta(ctx, edit); err != nil {
+		return err
+	}
+	p.client.party.member.remember(key, edit)
+	return nil
 }
 
 // SetOutfit changes the outfit of the account. id is the part of its template ID
@@ -228,45 +298,111 @@ func (p *ClientParty) editMemberMeta(ctx context.Context, edit func(party.Meta) 
 // applies to parties that are created or joined later, until
 // [Client.Disconnect] is called.
 func (p *ClientParty) SetOutfit(ctx context.Context, id string, variants ...int) error {
-	if _, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetOutfit(id, variants...) }); err != nil {
-		return err
-	}
-	p.client.party.member.rememberOutfit(id, variants)
-	return nil
+	variants = slices.Clone(variants)
+	return p.setRemembered(ctx, "outfit", func(m party.Meta) error { return m.SetOutfit(id, variants...) })
+}
+
+// SetBackpack changes the back bling of the account, which includes pets. An
+// empty ID removes it. Like the outfit, it also applies to later parties.
+func (p *ClientParty) SetBackpack(ctx context.Context, id string, variants ...int) error {
+	variants = slices.Clone(variants)
+	return p.setRemembered(ctx, "backpack", func(m party.Meta) error { return m.SetBackpack(id, variants...) })
+}
+
+// SetPickaxe changes the harvesting tool of the account. Like the outfit, it
+// also applies to later parties.
+func (p *ClientParty) SetPickaxe(ctx context.Context, id string, variants ...int) error {
+	variants = slices.Clone(variants)
+	return p.setRemembered(ctx, "pickaxe", func(m party.Meta) error { return m.SetPickaxe(id, variants...) })
+}
+
+// SetShoes changes the kicks of the account. An empty ID removes them. Like the
+// outfit, they also apply to later parties.
+func (p *ClientParty) SetShoes(ctx context.Context, id string) error {
+	return p.setRemembered(ctx, "shoes", func(m party.Meta) error { return m.SetShoes(id) })
+}
+
+// SetBanner changes the banner of the account, see [party.Meta.SetBanner]. Like
+// the outfit, it also applies to later parties.
+func (p *ClientParty) SetBanner(ctx context.Context, iconID, colorID string) error {
+	return p.setRemembered(ctx, "banner", func(m party.Meta) error { return m.SetBanner(iconID, colorID) })
 }
 
 // SetLevel changes the level that is displayed for the account. Like the outfit,
 // it also applies to later parties.
 func (p *ClientParty) SetLevel(ctx context.Context, level int) error {
-	if _, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetLevel(level) }); err != nil {
-		return err
-	}
-	p.client.party.member.rememberLevel(level)
-	return nil
+	return p.setRemembered(ctx, "level", func(m party.Meta) error { return m.SetLevel(level) })
 }
 
 // SetReady changes whether the account is ready to play.
 func (p *ClientParty) SetReady(ctx context.Context, ready bool) error {
-	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetReady(ready) })
-	return err
+	return p.EditMemberMeta(ctx, func(m party.Meta) error { return m.SetReady(ready) })
 }
 
 // SetEmote performs an emote until [ClientParty.StopEmote] is called. id is the
 // part of its template ID behind the colon, such as "EID_Floss", or the path of
 // an asset for emotes that are not next to the others in the game files.
 func (p *ClientParty) SetEmote(ctx context.Context, id string) error {
+	return p.emote(ctx, func(m party.Meta) error { return m.SetEmote(id) })
+}
+
+// SetEmoji shows an emoticon, such as "Emoji_GG", until [ClientParty.StopEmote]
+// is called.
+func (p *ClientParty) SetEmoji(ctx context.Context, id string) error {
+	return p.emote(ctx, func(m party.Meta) error { return m.SetEmoji(id) })
+}
+
+func (p *ClientParty) emote(ctx context.Context, edit func(party.Meta) error) error {
 	// Games only notice a new emote once the previous one ended.
 	if err := p.StopEmote(ctx); err != nil {
 		return err
 	}
-	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetEmote(id) })
-	return err
+	return p.EditMemberMeta(ctx, edit)
 }
 
-// StopEmote ends the current emote, if any.
+// StopEmote ends the current emote or emoticon, if any.
 func (p *ClientParty) StopEmote(ctx context.Context) error {
-	_, err := p.editMemberMeta(ctx, func(m party.Meta) error { return m.SetEmote("") })
-	return err
+	return p.EditMemberMeta(ctx, func(m party.Meta) error { return m.SetEmote("") })
+}
+
+// SetHidden hides a member from the lobby, or shows them again, which only the
+// captain can do. Hidden members remain in the party, but without a position
+// in the lobby. This lasts until the account enters another party, and only
+// works for parties created or joined by the client.
+func (p *ClientParty) SetHidden(ctx context.Context, memberID string, hidden bool) error {
+	c := p.client
+	c.party.mu.Lock()
+	defer c.party.mu.Unlock()
+	if c.party.lobbyID != p.ID {
+		return ErrNoParty
+	}
+	current, err := c.currentEOSParty(ctx, p.accountID)
+	if err != nil {
+		return err
+	}
+	if current == nil || current.LeaderID != p.accountID {
+		return ErrNotCaptain
+	}
+	if hidden {
+		if c.party.hidden == nil {
+			c.party.hidden = map[string]bool{}
+		}
+		c.party.hidden[memberID] = true
+	} else {
+		delete(c.party.hidden, memberID)
+	}
+	return c.publishParty(ctx)
+}
+
+// ConfirmMember lets an account join that waits for confirmation, see
+// [xmpp.PartyMemberRequiresConfirmation]. Only the captain can do this.
+func (p *ClientParty) ConfirmMember(ctx context.Context, memberID string) error {
+	return p.client.Services.Party.ConfirmMember(ctx, p.ID, memberID)
+}
+
+// RejectMember is the opposite of [ClientParty.ConfirmMember].
+func (p *ClientParty) RejectMember(ctx context.Context, memberID string) error {
+	return p.client.Services.Party.RejectMember(ctx, p.ID, memberID)
 }
 
 func (p *ClientParty) self() *party.Member {

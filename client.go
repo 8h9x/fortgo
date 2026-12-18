@@ -21,15 +21,19 @@ import (
 	"sync/atomic"
 
 	"github.com/8h9x/fortgo/account"
+	"github.com/8h9x/fortgo/affiliate"
 	"github.com/8h9x/fortgo/auth"
 	"github.com/8h9x/fortgo/avatars"
 	"github.com/8h9x/fortgo/caldera"
 	"github.com/8h9x/fortgo/consts"
+	"github.com/8h9x/fortgo/content"
+	"github.com/8h9x/fortgo/discovery"
 	"github.com/8h9x/fortgo/eos"
 	"github.com/8h9x/fortgo/events"
 	"github.com/8h9x/fortgo/fortnite"
 	"github.com/8h9x/fortgo/friends"
 	"github.com/8h9x/fortgo/fulfillment"
+	"github.com/8h9x/fortgo/globalprofile"
 	"github.com/8h9x/fortgo/hotconfig"
 	"github.com/8h9x/fortgo/interactions"
 	"github.com/8h9x/fortgo/lightswitch"
@@ -37,32 +41,40 @@ import (
 	"github.com/8h9x/fortgo/locker"
 	"github.com/8h9x/fortgo/party"
 	"github.com/8h9x/fortgo/presence"
+	"github.com/8h9x/fortgo/prm"
 	"github.com/8h9x/fortgo/publickey"
 	"github.com/8h9x/fortgo/stats"
 	"github.com/8h9x/fortgo/stomp"
+	"github.com/8h9x/fortgo/tournaments"
 	"github.com/8h9x/fortgo/usersearch"
 	"github.com/8h9x/fortgo/xmpp"
 )
 
 // ClientServices gives access to the individual services.
 type ClientServices struct {
-	Account      *account.Client
-	Avatar       *avatars.Client
-	Caldera      *caldera.Client
-	EOS          *eos.Client
-	Fortnite     *fortnite.Client
-	Friend       *friends.Client
-	Fulfillment  *fulfillment.Client
-	Hotconfig    *hotconfig.Client
-	Interactions *interactions.Client
-	Lightswitch  *lightswitch.Client
-	Link         *links.Client
-	Locker       *locker.Client
-	Party        *party.Client
-	Presence     *presence.Client
-	PublicKey    *publickey.Client
-	Stats        *stats.Client
-	UserSearch   *usersearch.Client
+	Account       *account.Client
+	Affiliate     *affiliate.Client
+	Avatar        *avatars.Client
+	Caldera       *caldera.Client
+	Content       *content.Client
+	Discovery     *discovery.Client
+	EOS           *eos.Client
+	Fortnite      *fortnite.Client
+	Friend        *friends.Client
+	Fulfillment   *fulfillment.Client
+	GlobalProfile *globalprofile.Client
+	Hotconfig     *hotconfig.Client
+	Interactions  *interactions.Client
+	Lightswitch   *lightswitch.Client
+	Link          *links.Client
+	Locker        *locker.Client
+	Party         *party.Client
+	Presence      *presence.Client
+	PRM           *prm.Client
+	PublicKey     *publickey.Client
+	Stats         *stats.Client
+	Tournaments   *tournaments.Client
+	UserSearch    *usersearch.Client
 }
 
 // Client acts on behalf of a single account. It is safe for concurrent use.
@@ -97,6 +109,10 @@ type Client struct {
 
 // NewClient returns a Client. At least one of [WithTokenGrant], [WithToken] and
 // [WithTokenSource] is needed to authenticate.
+//
+// Once connected, the client keeps its party alive and reconnects its realtime
+// connections in the background. Call [Client.Disconnect] when done with it, as
+// that work does not end when the client is no longer referenced.
 func NewClient(opts ...Option) *Client {
 	cfg := &config{presence: presence.Update{Status: presence.StatusOnline}}
 	for _, opt := range opts {
@@ -119,23 +135,29 @@ func NewClient(opts ...Option) *Client {
 	eosConnectHTTP := auth.WrapHTTPClient(cfg.httpClient, c.eosConnectTokens, c.defaultHeader)
 
 	c.Services = &ClientServices{
-		Account:      account.New(accountHTTP),
-		Avatar:       avatars.New(accountHTTP),
-		Caldera:      caldera.New(accountHTTP),
-		EOS:          eos.New(eosHTTP),
-		Fortnite:     fortnite.New(accountHTTP),
-		Friend:       friends.New(accountHTTP),
-		Fulfillment:  fulfillment.New(accountHTTP),
-		Hotconfig:    hotconfig.New(accountHTTP),
-		Interactions: interactions.New(accountHTTP),
-		Lightswitch:  lightswitch.New(accountHTTP),
-		Link:         links.New(accountHTTP),
-		Locker:       locker.New(eosConnectHTTP, cfg.deploymentID),
-		Party:        party.New(accountHTTP),
-		Presence:     presence.New(accountHTTP),
-		PublicKey:    publickey.New(accountHTTP),
-		Stats:        stats.New(accountHTTP),
-		UserSearch:   usersearch.New(accountHTTP),
+		Account:       account.New(accountHTTP),
+		Affiliate:     affiliate.New(accountHTTP),
+		Avatar:        avatars.New(accountHTTP),
+		Caldera:       caldera.New(accountHTTP),
+		Content:       content.New(accountHTTP),
+		Discovery:     discovery.New(accountHTTP),
+		EOS:           eos.New(eosHTTP),
+		Fortnite:      fortnite.New(accountHTTP),
+		Friend:        friends.New(accountHTTP),
+		Fulfillment:   fulfillment.New(accountHTTP),
+		GlobalProfile: globalprofile.New(accountHTTP),
+		Hotconfig:     hotconfig.New(accountHTTP),
+		Interactions:  interactions.New(accountHTTP),
+		Lightswitch:   lightswitch.New(accountHTTP),
+		Link:          links.New(accountHTTP),
+		Locker:        locker.New(eosConnectHTTP, cfg.deploymentID),
+		Party:         party.New(accountHTTP),
+		Presence:      presence.New(accountHTTP),
+		PRM:           prm.New(accountHTTP),
+		PublicKey:     publickey.New(accountHTTP),
+		Stats:         stats.New(accountHTTP),
+		Tournaments:   tournaments.New(accountHTTP),
+		UserSearch:    usersearch.New(accountHTTP),
 	}
 
 	c.xmpp = xmpp.New(xmpp.Config{

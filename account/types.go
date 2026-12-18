@@ -186,29 +186,11 @@ const (
 	CodeChallengeMethodPlain CodeChallengeMethod = "plain"
 )
 
-type ExchangeCodePayload struct {
-	ConsumingClientID   string
-	CodeChallenge       string
+// ExchangeCodeOptions restrict an exchange code. Empty fields are not sent.
+type ExchangeCodeOptions struct {
+	ConsumingClientID   string // the only auth client that can use the code
+	CodeChallenge       string // for PKCE
 	CodeChallengeMethod CodeChallengeMethod
-}
-
-func NewExchangeCodeConfig() *ExchangeCodePayload {
-	return &ExchangeCodePayload{}
-}
-
-func (c *ExchangeCodePayload) WithConsumingClientID(consumingClientID string) *ExchangeCodePayload {
-	c.ConsumingClientID = consumingClientID
-	return c
-}
-
-func (c *ExchangeCodePayload) WithCodeChallenge(codeChallenge string) *ExchangeCodePayload {
-	c.CodeChallenge = codeChallenge
-	return c
-}
-
-func (c *ExchangeCodePayload) WithCodeChallengeMethod(method CodeChallengeMethod) *ExchangeCodePayload {
-	c.CodeChallengeMethod = method
-	return c
 }
 
 type ExchangeResponse struct {

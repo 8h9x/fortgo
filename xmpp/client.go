@@ -40,7 +40,9 @@ const pingInterval = 30 * time.Second
 type Config struct {
 	// Tokens supplies account tokens, which must contain the account ID. Required.
 	Tokens auth.TokenSource
-	// OnEvent is called with each event, one at a time. If nil, events are discarded.
+	// OnEvent is called with each event, one at a time. If nil, events are
+	// discarded. It must not call Client.Close, which waits for it to return:
+	// close from another goroutine instead.
 	OnEvent func(event events.Event)
 
 	Platform   consts.Platform // default: consts.PlatformWindows

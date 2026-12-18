@@ -132,6 +132,20 @@ func (c *Client) GetBRInventory(ctx context.Context, accountID string) (BRInvent
 		request.Path("fortnite/api/game/v2/br-inventory/account/%s", accountID))
 }
 
+// WorldInfo lists the theaters, missions and mission alerts of Save the World.
+// Their layout is that of the game's own data.
+type WorldInfo struct {
+	Theaters      []json.RawMessage `json:"theaters"`
+	Missions      []json.RawMessage `json:"missions"`
+	MissionAlerts []json.RawMessage `json:"missionAlerts"`
+}
+
+// GetWorldInfo returns the current state of the Save the World campaign.
+func (c *Client) GetWorldInfo(ctx context.Context) (WorldInfo, error) {
+	return request.Do[WorldInfo](ctx, c.HTTPClient, http.MethodGet, consts.FortniteMCPService,
+		"fortnite/api/game/v2/world/info")
+}
+
 // PrivacySettings controls who can see the stats of an account.
 type PrivacySettings struct {
 	AccountID                  string `json:"accountId"`

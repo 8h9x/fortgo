@@ -43,15 +43,16 @@ type ServeFunc func(ctx context.Context, ready func() bool) error
 // Session keeps a connection open by calling Serve again whenever it returns.
 // The fields must be set before it is opened.
 type Session struct {
-	Serve    ServeFunc
+	Serve ServeFunc
+	// Dispatch is called with each event, one at a time. It must not call
+	// Close, which waits for it to return.
 	Dispatch func(event events.Event)
 	Logger   *slog.Logger
 
-	mu         sync.Mutex
-	dispatchMu sync.Mutex // serializes Dispatch across Close + Open without blocking Close
-	cancel     context.CancelFunc
-	done       chan struct{} // closed when the session has ended, nil if never opened
-	queue      chan events.Event
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{} // closed once the connection and dispatcher ended, nil if never opened
+	queue  chan events.Event
 }
 
 // Open opens the connection and returns once it is ready. If that fails, the
@@ -73,16 +74,20 @@ func (s *Session) Open(ctx context.Context) error {
 	}
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	done := make(chan struct{})
-	s.cancel, s.done = cancel, done
-	s.queue = make(chan events.Event, eventQueueSize)
-	go s.dispatch(runCtx, s.queue)
+	queue := make(chan events.Event, eventQueueSize)
+	s.cancel, s.done, s.queue = cancel, done, queue
 	s.mu.Unlock()
 
 	opened := make(chan error, 1)
-	go func() {
-		defer close(done)
-		defer cancel()
+	var wg sync.WaitGroup
+	wg.Go(func() { s.dispatch(runCtx, queue) })
+	wg.Go(func() {
+		defer cancel() // also ends the dispatcher
 		s.run(runCtx, opened)
+	})
+	go func() {
+		wg.Wait()
+		close(done)
 	}()
 
 	select {
@@ -98,8 +103,8 @@ func (s *Session) Open(ctx context.Context) error {
 	}
 }
 
-// Close closes the connection and waits until that is done. Events that were
-// not dispatched yet are discarded. It may be called by event listeners.
+// Close closes the connection and waits until that is done and Dispatch has
+// returned. Events that were not dispatched yet are discarded.
 func (s *Session) Close() {
 	s.mu.Lock()
 	cancel, done := s.cancel, s.done
@@ -146,11 +151,7 @@ func (s *Session) dispatch(ctx context.Context, queue <-chan events.Event) {
 				return
 			}
 			if s.Dispatch != nil {
-				s.dispatchMu.Lock()
-				if ctx.Err() == nil {
-					s.Dispatch(event)
-				}
-				s.dispatchMu.Unlock()
+				s.Dispatch(event)
 			}
 		}
 	}

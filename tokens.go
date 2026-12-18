@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/8h9x/fortgo/account"
 	"github.com/8h9x/fortgo/auth"
 )
 
@@ -48,7 +49,7 @@ func (c *Client) refreshAccountToken(ctx context.Context, prev *auth.Token) (*au
 			return tok.AuthToken(), nil
 		}
 		// Grants such as an exchange code have already been used up.
-		if grant == nil || !auth.IsRepeatableGrant(grant) {
+		if !auth.IsRepeatableGrant(grant) {
 			return nil, fmt.Errorf("refresh token: %w", err)
 		}
 	}
@@ -73,7 +74,7 @@ func (c *Client) refreshEOSToken(ctx context.Context, prev *auth.Token) (*auth.T
 		}
 	}
 
-	exchange, err := c.Services.Account.GetExchangeCode(ctx, nil)
+	exchange, err := c.Services.Account.GetExchangeCode(ctx, account.ExchangeCodeOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("get exchange code for EOS token: %w", err)
 	}

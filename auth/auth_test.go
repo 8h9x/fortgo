@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -214,5 +215,17 @@ func TestReuseTokenSourceEdgeCases(t *testing.T) {
 	}
 	if onRefreshCalled.Load() {
 		t.Error("onRefresh was called despite concurrent Clear")
+	}
+}
+
+func TestAuthClientHidesSecret(t *testing.T) {
+	ac := NewAuthClient("id", "secret")
+	for _, s := range []string{fmt.Sprint(ac), fmt.Sprintf("%+v", *ac)} {
+		if strings.Contains(s, "secret") {
+			t.Errorf("formatted client contains the secret: %s", s)
+		}
+	}
+	if ac.Base64() != "aWQ6c2VjcmV0" {
+		t.Errorf("Base64 = %s", ac.Base64())
 	}
 }

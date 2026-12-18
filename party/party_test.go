@@ -1,6 +1,10 @@
 package party
 
-import "testing"
+import (
+	"maps"
+	"testing"
+	"time"
+)
 
 func TestLobbyAndBuildIDs(t *testing.T) {
 	lobbyID := LobbyID("party1", "35235494")
@@ -84,5 +88,61 @@ func TestMetaHelpers(t *testing.T) {
 	}
 	if bad[metaLoadout] != `{"MpLoadout1":{"s":{"ac":{"i":"Old","v":[]}}}}` {
 		t.Errorf("metaLoadout was mutated on error: %s", bad[metaLoadout])
+	}
+}
+
+func TestMemberSetters(t *testing.T) {
+	m := Meta{metaLoadout: `{"MpLoadout1":{"s":{"ac":{"i":"Old","v":[]},"ab":{"i":"BID_Old","v":["1"]}},"other":1}}`}
+	for _, err := range []error{
+		m.SetPickaxe("Pickaxe_ID", 2),
+		m.SetShoes("Shoes_ID"),
+		m.SetBanner("BRSeason01", "DefaultColor1"),
+		m.SetBackpack(""),
+		m.SetEmoji("Emoji_GG"),
+		m.SetSittingOut(true),
+		m.SetBattlePass(true, 50),
+		m.SetInMatch(42, time.Date(2026, 1, 2, 3, 4, 5, 6e6, time.FixedZone("", 3600))),
+		m.SetMapMarker(1.5, -2),
+		m.SetCosmeticStats(3, 7),
+		m.SetCosmeticStats(4, 7),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := map[string]string{
+		metaLoadout:         `{"MpLoadout1":{"other":1,"s":{"ac":{"i":"Old","v":[]},"ap":{"i":"Pickaxe_ID","v":["2"]},"as":{"i":"Shoes_ID","v":[]},"lc":{"i":"DefaultColor1","v":[]},"li":{"i":"BRSeason01","v":[]}}}}`,
+		metaFrontendEmote:   `{"FrontendEmote":{"emoteSection":-2,"pickable":"/BRCosmetics/Athena/Items/Cosmetics/Dances/Emoji/Emoji_GG.Emoji_GG"}}`,
+		metaMatchmakingInfo: `{"MatchmakingInfo":{"readyInputType":"Count","readyStatus":"SittingOut","readyStatusMMId":""}}`,
+		metaBattlePassInfo:  `{"BattlePassInfo":{"bHasPurchasedPass":true,"passLevel":50}}`,
+		metaPackedState:     `{"PackedState":{"gameMode":"InBattleRoyale","location":"InGame"}}`,
+		metaPlayersLeft:     "42",
+		metaMatchStartedAt:  "2026-01-02T02:04:05.006Z",
+		metaMapMarker:       `{"FrontEndMapMarker":{"bIsSet":true,"markerLocation":{"x":1.5,"y":-2}}}`,
+		metaLoadoutMeta:     `{"LoadoutMeta":{"stats":[{"statName":"HabaneroProgression","statValue":7},{"statName":"TotalRoyalRoyales","statValue":4},{"statName":"TotalVictoryCrowns","statValue":4},{"statName":"HasCrown","statValue":1}]}}`,
+	}
+	for key, value := range want {
+		if m[key] != value {
+			t.Errorf("%s = %s\nwant %s", key, m[key], value)
+		}
+	}
+}
+
+func TestPartySetters(t *testing.T) {
+	m := Meta{metaSelectedIsland: `{"SelectedIsland":{"linkId":{"mnemonic":"old","version":3},"session":{"iD":"x"}}}`}
+	if err := m.SetPlaylist("playlist_defaultduo", -1); err != nil {
+		t.Fatal(err)
+	}
+	m.SetRegion("EU")
+	m.SetCustomMatchKey("key")
+	m.SetSquadFill(false)
+	want := Meta{
+		metaSelectedIsland: `{"SelectedIsland":{"linkId":{"mnemonic":"playlist_defaultduo","version":-1},"session":{"iD":"x"}}}`,
+		metaRegionID:       "EU",
+		metaCustomMatchKey: "key",
+		metaSquadFill:      "false",
+	}
+	if !maps.Equal(m, want) {
+		t.Errorf("meta = %v\nwant %v", m, want)
 	}
 }

@@ -47,6 +47,7 @@ type partyState struct {
 	lobbyID string             // empty if there is no party
 	keep    bool               // whether to create another party if there is none
 	stop    context.CancelFunc // ends maintainParty, nil if it is not running
+	hidden  map[string]bool    // members of lobbyID without a position in it
 
 	member memberState
 	// chatReportable is what the chat most likely expects of messages. It is
@@ -63,45 +64,30 @@ type partyState struct {
 	updateCtx       context.Context
 }
 
-// memberState holds the metadata that is kept when entering another party.
+// memberState holds changes to the metadata of the account's own member that
+// are also applied to parties that are entered later.
 type memberState struct {
-	mu             sync.Mutex
-	outfitSet      bool
-	outfitID       string
-	outfitVariants []int
-	levelSet       bool
-	level          int
+	mu    sync.Mutex
+	edits map[string]func(party.Meta) error // by what they change
 }
 
-func (s *memberState) rememberOutfit(id string, variants []int) {
+func (s *memberState) remember(key string, edit func(party.Meta) error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.outfitSet = true
-	s.outfitID = id
-	s.outfitVariants = slices.Clone(variants)
+	if s.edits == nil {
+		s.edits = map[string]func(party.Meta) error{}
+	}
+	s.edits[key] = edit
 }
 
-func (s *memberState) rememberLevel(level int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.levelSet = true
-	s.level = level
-}
-
-// apply adds the remembered settings to meta.
+// apply applies the remembered changes to meta.
 func (s *memberState) apply(meta party.Meta) error {
 	s.mu.Lock()
-	outfitSet, outfitID, outfitVariants := s.outfitSet, s.outfitID, slices.Clone(s.outfitVariants)
-	levelSet, level := s.levelSet, s.level
+	edits := maps.Clone(s.edits)
 	s.mu.Unlock()
 
-	if outfitSet {
-		if err := meta.SetOutfit(outfitID, outfitVariants...); err != nil {
-			return err
-		}
-	}
-	if levelSet {
-		if err := meta.SetLevel(level); err != nil {
+	for _, key := range slices.Sorted(maps.Keys(edits)) {
+		if err := edits[key](meta); err != nil {
 			return err
 		}
 	}
@@ -111,11 +97,7 @@ func (s *memberState) apply(meta party.Meta) error {
 func (s *memberState) clear() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.outfitSet = false
-	s.outfitID = ""
-	s.outfitVariants = nil
-	s.levelSet = false
-	s.level = 0
+	s.edits = nil
 }
 
 // CreateParty creates a party and leaves the current one, if any. This requires
@@ -254,11 +236,12 @@ func (c *Client) enterParty(ctx context.Context, partyID string, config PartyCon
 			return nil, fmt.Errorf("set party metadata: %w", err)
 		}
 	}
-	if _, err := p.editMemberMeta(ctx, c.party.member.apply); err != nil {
+	if err := p.EditMemberMeta(ctx, c.party.member.apply); err != nil {
 		return nil, fmt.Errorf("set member metadata: %w", err)
 	}
 
 	c.party.lobbyID = p.ID
+	c.party.hidden = nil
 	if c.party.stop == nil {
 		ctx, cancel := context.WithCancel(c.backgroundContext())
 		c.party.stop = cancel
@@ -459,10 +442,13 @@ func (c *Client) publishParty(ctx context.Context) error {
 	return c.setPresenceParty(ctx, presenceParty)
 }
 
-// assignSquad gives all members a position, which only the captain can do.
+// assignSquad gives all members that are not hidden a position, which only the
+// captain can do.
 func (p *ClientParty) assignSquad(ctx context.Context, members []string) error {
 	// The account itself always comes first.
-	members = slices.DeleteFunc(slices.Clone(members), func(id string) bool { return id == p.accountID })
+	members = slices.DeleteFunc(slices.Clone(members), func(id string) bool {
+		return id == p.accountID || p.client.party.hidden[id]
+	})
 	update := party.Meta{}
 	if err := update.SetSquadAssignments(slices.Insert(members, 0, p.accountID)); err != nil {
 		return err
